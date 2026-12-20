@@ -335,7 +335,13 @@ function variant(key,title,subtitle){
   field.textContent=t.name
   // A drag from the title onto whitespace can dispatch a click on their ancestor.
   let startedOnControl=false
-  row.onpointerdown=e=>{startedOnControl=!!e.target.closest('button,.edit')}
+  row.onpointerdown=e=>{
+   startedOnControl=!!e.target.closest('button,.edit')
+   if(startedOnControl||e.button!==0)return
+   // Browsers can place the caret in adjacent editable text on mouse down.
+   e.preventDefault()
+   document.activeElement?.blur()
+  }
   row.onclick=e=>{
    const ignore=startedOnControl||e.target.closest('button,.edit')
    startedOnControl=false
