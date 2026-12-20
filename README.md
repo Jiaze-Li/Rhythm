@@ -1,6 +1,17 @@
 # Rhythm
 
-macOS 14+ 桌面周记。桌面卡片是主要入口。Rhythm 不占用 Dock，菜单栏心电图标可以显示卡片、切换层级和退出。
+**今天做到哪一步就够了？**
+
+Rhythm 是一张 macOS 桌面卡片。选一天，定下节奏，写几件要做的事。勾选时自动记下完成时间，随手写的笔记和计划一起保存到 Obsidian 的 Markdown 周记里。应用不占用 Dock。
+
+## 先试试看
+
+下载仓库后，用浏览器打开 [Previews/Rhythm-Interactive.html](Previews/Rhythm-Interactive.html)。可以试着右键设置日类型、添加任务、勾选完成和写笔记。浏览器预览使用示例数据，不会读写你的周记。
+
+## 安装前
+
+- 需要 macOS 14 或更高版本和 Swift 5.9 或更高版本的开发工具链。目前从源码安装。
+- 当前版本固定使用 `~/Downloads/PhD/01 Daily` 和内置周记格式。若使用其他目录，请先调整 [App.swift](Sources/Rhythm/App.swift) 中的周记路径。首次试用建议指向独立的空文件夹，保存第一条记录后即可查看生成的 Markdown 模板。
 
 ## 使用
 
