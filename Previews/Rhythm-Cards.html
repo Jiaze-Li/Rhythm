@@ -1,0 +1,290 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rhythm · 任务卡片样稿</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 8px;background:radial-gradient(ellipse at 18% 76%,#94ae51,transparent 56%),radial-gradient(ellipse at 84% 18%,#6379ae,transparent 60%),linear-gradient(155deg,#bea1af,#9e5340 32%,#264e38 65%,#859947);background-attachment:fixed;font:15px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#20272e}
+:root{--green:#087365;--orange:#cc481e;--sub:#5e666d}button,input,textarea{font:inherit;color:inherit;background:none;border:0;min-width:0;padding:0}button{cursor:pointer;border-radius:9px}button:hover{background:#00000009}button:active{transform:scale(.97)}button:focus-visible{outline:2px solid var(--orange)}[hidden]{display:none!important}svg{width:1.15em;height:1.15em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.row{display:flex;align-items:center;gap:8px}.push{margin-left:auto}main{background:linear-gradient(155deg,#fff,#fbfbf7f7);border-radius:28px;padding:20px 23px;box-shadow:0 16px 45px #12233238;position:relative;width:min(448px,96vw)}h1,h2,h3{margin:0;font-weight:650}h1{font:700 20px ui-rounded,-apple-system,sans-serif;letter-spacing:-.6px}h2{font-size:23px}h3{font-size:17px}.muted,small,footer{color:var(--sub)}header small{font-size:12px;font-weight:600}#more{font-size:19px;width:28px;height:28px}nav{margin:14px 0 12px}nav button{font-size:18px;width:24px;height:26px}nav #today{width:auto;font-size:12px;background:#0001;padding:0 11px;border-radius:20px}
+#days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:21px}.Core{--c:var(--orange)}.Sup{--c:var(--green)}.Rest{--c:#5859b8}.blank{--c:#737980}
+.day{border-radius:15px;height:98px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;color:var(--c);font:600 12px ui-rounded,-apple-system,sans-serif;background:color-mix(in srgb,var(--c) 10%,transparent)}.day:hover,.day[aria-pressed=true]{background:color-mix(in srgb,var(--c) 15%,white)}.day[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--c)}.day b{font-size:18px}.day svg{width:19px;height:19px;margin:4px 0 1px}.day span{font-size:11px}
+#progress{font-size:13px;font-weight:600;color:var(--green)}#meter{height:5px;width:75px;background:#0001;border-radius:5px;overflow:hidden}#bar{background:var(--green);height:100%;transition:width .28s;border-radius:5px}
+#add{height:35px;color:var(--sub);font-size:14px;padding:0 5px}hr{border:0;border-top:1px solid #0002;margin:13px 0 14px}textarea{width:100%;resize:vertical;outline:none;line-height:1.55;display:block;height:58px;margin:9px 0 14px}footer{font-size:12px}#state{color:var(--green)}.pop,dialog{background:white;border:1px solid #0001;border-radius:16px;box-shadow:0 10px 35px #0002;color:#20272e;padding:8px}.pop{position:absolute;z-index:3;right:17px;top:53px;min-width:168px}.pop button{display:block;width:100%;text-align:left;padding:9px;font-size:14px}dialog{width:min(345px,90vw);padding:19px}dialog::backdrop{background:#17203033}dialog button{padding:7px 10px}dialog input{padding:12px}dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto;line-height:1.65}#badge{text-align:center;color:#fff;font-size:12px;margin-top:15px;text-shadow:0 1px 3px #0005}#restore{background:white;padding:15px 22px;border-radius:20px}.small .day{height:68px}.small .day svg{display:none}.small .task{min-height:30px}
+@media(max-width:440px){main{padding:17px 13px}#days{gap:3px}.day{border-radius:11px}.task{gap:6px}}
+main{width:min(480px,96vw);padding:19px 22px;background:linear-gradient(140deg,#fff 12%,#f6f6f1 87%)}
+#days{margin-bottom:18px}.day{height:95px;line-height:1.12;gap:4px}.day span{line-height:13px}.day b{line-height:20px}.day svg{flex:none;margin:2px 0 0}
+#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:5px 3px 9px;margin:8px -3px 0;max-height:365px;overflow:auto;scrollbar-width:thin}
+.task{position:relative;display:grid;grid-template-columns:37px minmax(0,1fr);grid-template-rows:1fr 34px;row-gap:5px;min-height:105px;align-items:start;padding:7px 9px 8px 5px;border-radius:16px;background:#fff;border:1px solid #18222c14;box-shadow:0 2px 4px #18222c06,0 1px 1px #18222c06;transition:background .22s,box-shadow .2s}
+.task:hover,.task:focus-within{box-shadow:0 3px 10px #18222c10;border-color:#12201d28}
+.task.done{background:#eef6f2;border-color:#0c725e22}
+.check{display:grid;place-items:center;width:38px;height:39px;position:relative;flex:none}
+.check:hover{background:none}.check .disc{display:grid;place-items:center;border:1.7px solid #b6c1bf;border-radius:50%;width:23px;height:23px;transition:transform .16s,border-color .16s}
+.check:hover .disc{border-color:var(--green);transform:scale(1.1)}.check:active .disc{transform:scale(.82)}
+.done .disc{background:var(--green);border-color:transparent;color:#fff}
+.task textarea{margin:6px 0 0;width:100%;height:44px;line-height:21px;resize:none;font-size:14.5px;font-weight:500;padding:2px 20px 0 2px;overflow-wrap:anywhere;scrollbar-width:thin}
+.task textarea:focus{box-shadow:none;color:#1e292c}
+.done textarea:not(:focus){text-decoration:line-through;color:#64736f;font-weight:400}
+.meta{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding-left:5px}
+.tag{background:color-mix(in srgb,var(--c) 9%,white);color:var(--c);width:78px;height:34px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:5px;border-radius:11px}
+.tag:hover{background:color-mix(in srgb,var(--c) 17%,white)}.tag svg{width:15px;height:15px}
+.time{font-variant-numeric:tabular-nums;font-size:12px;color:var(--sub);padding:6px 3px;height:34px}
+.remove{position:absolute;top:4px;right:3px;display:grid;place-items:center;width:27px;height:28px;font-size:18px;color:#737c80;opacity:0;transition:opacity .13s}
+.task:hover .remove,.task:focus-within .remove{opacity:1}.remove:hover{background:#fee9e8;color:#b43623}
+@media(hover:none){.remove{opacity:1}}
+.fresh .time{color:var(--green)}.fresh .disc{animation:bounce .42s both}.fresh .disc svg{stroke-dasharray:26;animation:draw .25s .06s both}
+.fresh .check:before{content:"";inset:8px;position:absolute;border-radius:50%;border:1.5px solid #14947d;animation:ring .52s both;pointer-events:none}
+.sparks{position:absolute;inset:0;pointer-events:none;z-index:3}
+.sparks i{position:absolute;top:calc(50% - 2px);left:calc(50% - 2px);border-radius:4px;width:4px;height:5px;background:var(--spark);transform:rotate(var(--a));animation:burst .58s ease-out both}
+#progress.pop{animation:lift .4s}.complete #meter{box-shadow:0 0 0 4px #08736510}
+@keyframes draw{from{stroke-dashoffset:26}to{stroke-dashoffset:0}}
+@keyframes bounce{0%{transform:scale(.72)}45%{transform:scale(1.22)}75%{transform:scale(.95)}100%{transform:scale(1)}}
+@keyframes ring{from{transform:scale(.8);opacity:.9}to{transform:scale(1.95);opacity:0}}
+@keyframes burst{0%{transform:rotate(var(--a)) translateY(-10px) scale(.3);opacity:0}25%{opacity:1}100%{transform:rotate(var(--a)) translateY(-25px) scale(.5);opacity:0}}
+@keyframes lift{40%{transform:translateY(-3px) scale(1.06)}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.sparks,.fresh .check:before{display:none}}
+#composer{display:flex;align-items:center;gap:4px;height:37px;padding-right:4px;border-radius:11px;color:var(--sub)}
+#composer:focus-within{background:white;box-shadow:inset 0 0 0 1px #08736548}
+#draft{flex:1;outline:none;font-size:14px;height:100%;color:#20272e}
+#composer button{width:35px;font-size:21px;height:34px}
+#composer #submit{font-size:17px;color:var(--green)}
+#draft:placeholder-shown + #submit{visibility:hidden}
+#notice{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;bottom:12px;background:#203633;color:#fff;padding:6px 12px 6px 16px;border-radius:17px;font-size:13px;box-shadow:0 4px 15px #13252029;z-index:4}
+#undo{color:#a2f5d1;font-weight:600;margin-left:10px;padding:6px}
+@media(max-width:425px){main{padding:15px 12px}.task{grid-template-columns:32px minmax(0,1fr);padding:6px 5px 6px 2px}.tag{width:63px}.time svg{display:none}#list{gap:7px}.task textarea{font-size:13px}.check{width:33px}}
+@media(max-width:330px){#list{grid-template-columns:1fr}}
+</style>
+<svg style="display:none"><defs>
+<symbol id="pulse" viewBox="0 0 24 24"><path stroke-width="2.5" d="M1 12h5l3-10 5 20 3-14 2 4h4"/></symbol>
+<symbol id="Core" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
+<symbol id="Sup" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 2C4 8 21 2 21 18 16 11 9 12 6 8c1 5 11 5 12 10C6 23 0 13 3 2Z"/><path d="M16 15l6 6"/></symbol>
+<symbol id="Rest" viewBox="0 0 24 24"><path fill="currentColor" d="M10 3a9 9 0 1 0 11 12A10 10 0 0 1 10 3Z"/><path d="M17 3v6m-3-3h6"/></symbol>
+<symbol id="blank" viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path stroke-width="3" d="M5 12l5 5 9-11"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6H6"/></symbol>
+<symbol id="dots" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path stroke-width="2.8" d="M8 12h.01m4 0h.01m4 0h.01"/></symbol>
+</defs></svg>
+<div><main id="card"><header class="row"><svg style="color:var(--orange);width:23px;height:23px"><use href="#pulse"/></svg><h1>Rhythm</h1><small class="push" id="week"></small><button id="more" aria-label="更多"><svg><use href="#dots"/></svg></button></header>
+<div class="pop" hidden id="menu"><button id="preview">打开本周周记 · 预览</button><button id="sound">完成音效 · 开</button><button id="density">紧凑显示</button><button id="hide">收起桌面组件</button></div>
+<nav class="row"><h2 id="date"></h2><span class="muted" id="weekday"></span><button class="push" id="prev" aria-label="上周">‹</button><button id="today">今天</button><button id="next" aria-label="下周">›</button></nav>
+<div id="days"></div>
+<div class="row"><h3>计划</h3><span class="push" id="progress" aria-live="polite"></span><div id="meter"><div id="bar"></div></div></div>
+<div id="list"></div><div id="composer"><button id="add" aria-label="添加任务">＋</button><input id="draft" placeholder="添加任务" aria-label="添加任务" autocomplete="off"><button id="submit" aria-label="确认添加">↵</button></div>
+<div id="notice" role="status" hidden>任务已删除<button id="undo">撤销</button></div><hr>
+<div class="row"><h3>笔记</h3><button id="expand" class="push muted" aria-label="展开笔记">⤢</button></div>
+<textarea id="note" placeholder="记录进展、想法或感受…" aria-label="当日笔记"></textarea>
+<footer class="row"><button id="journal">▤　Obsidian 周记 ↗</button><span class="push" id="state" aria-live="polite"></span></footer></main>
+<button id="restore" hidden>显示 Rhythm</button><div id="badge">交互样稿 · 数据仅在本页保留，不写入 Obsidian</div></div>
+<dialog id="dialog"><div class="row"><h3 id="heading"></h3><button id="close" class="push" aria-label="关闭">✕</button></div><div id="body"></div></dialog>
+<script>
+const $=id=>document.getElementById(id),icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>',pad=n=>String(n).padStart(2,'0'),wd='一二三四五六日',types=['Core','Sup','Rest']
+const day=n=>new Date(2026,11,14+n,12),idx=()=>((n%7)+7)%7,first=()=>n-idx(),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())
+let n=4,timer,db={}
+const data=(i=n)=>db[i]??={kind:'blank',tasks:[],note:''}
+;['Core','Core','Sup','Rest','Core','Sup','Rest'].forEach((v,i)=>data(i).kind=v)
+data().tasks=[['核对图 3 的实验数据','09:42','Core'],['整理组会反馈','11:26','Sup'],['完成论文第三节初稿','','Core'],['给导师发新图表','','Sup']]
+data().note='第三节的逻辑清楚多了。下午先写完结果，明天再润色。'
+data(3).note='今天去散步，早点休息。'
+function stamp(){clearTimeout(timer);$('state').textContent='正在保存…';timer=setTimeout(()=>$('state').textContent='✓ 已保存到本页',700)}
+function jump(i){add();dismissUndo();n=i;clearTimeout(timer);$('state').textContent='✓ 已保存到本页';render()}
+function action(el,label,fn){let b=document.createElement('button');b.textContent=label;b.onclick=fn;el.append(b);return b}
+function popup(title){$('body').replaceChildren();$('heading').textContent=title;$('dialog').showModal();return $('body')}
+function finish(){ $('dialog').close();render();stamp() }
+function category(){let el=popup('选择日类型');[...types,'blank'].forEach((k,i)=>{let b=action(el,['Core','Supportive','Rest','清除'][i],()=>{data().kind=k;finish()});b.className=k+' tag';b.style.cssText='width:auto;margin:14px 7px 0 0;padding:6px'})}
+function calendar(){
+ let date=day(n),thu=day(first()+3),y=thu.getFullYear(),w=1+Math.floor((Date.UTC(y,thu.getMonth(),thu.getDate())-Date.UTC(y,0,1))/604800000)
+ $('week').textContent=y+' · W'+pad(w);$('date').textContent=(date.getMonth()+1)+' 月 '+date.getDate()+' 日';$('weekday').textContent='周'+wd[idx()]
+ $('days').replaceChildren()
+ for(let i=0;i<7;i++){let j=first()+i,k=data(j).kind,b=action($('days'),'',()=>j==n?category():jump(j))
+ b.className='day '+k;b.setAttribute('aria-pressed',j===n);b.title=j===n?'修改日类型':'查看 '+iso(day(j))
+ b.innerHTML='<span>'+wd[i]+'</span><b>'+day(j).getDate()+'</b>'+icon(k)+(k==='blank'?'设置':k)}
+}
+function sortTasks(a) {
+  a.sort((x,y)=>Number(x[2]==='Sup')-Number(y[2]==='Sup'))
+}
+function progress(celebrate=false){
+  const a=data().tasks, total=a.length, c=a.filter(t=>t[1]).length, all=total>0&&c===total
+  $('progress').textContent=(all?'全部完成！ ':'已完成 ')+c+' / '+total
+  $('bar').style.width=(total?c/total*100:0)+'%'
+  $('progress').parentElement.classList.toggle('complete',all)
+  if(celebrate){
+    $('progress').classList.remove('pop')
+    void $('progress').offsetWidth
+    $('progress').classList.add('pop')
+  }
+  return all
+}
+let audio,sound=true
+function chime(all){
+  if(!sound||!window.AudioContext)return
+  try{
+    audio??=new AudioContext()
+    if(audio.state==='suspended')audio.resume().catch(()=>{})
+    const start=audio.currentTime
+    const notes=all?[659,831,988,1319]:[740,988]
+    notes.forEach((freq,i)=>{
+      const osc=audio.createOscillator(),gain=audio.createGain(),at=start+i*(all ? .078 : .052)
+      osc.frequency.value=freq
+      gain.gain.setValueAtTime(0,at)
+      gain.gain.linearRampToValueAtTime(.045,at+.008)
+      gain.gain.exponentialRampToValueAtTime(.0001,at+.21)
+      osc.connect(gain).connect(audio.destination)
+      osc.start(at);osc.stop(at+.22)
+    })
+  }catch{} // Visual feedback still works without an audio device.
+}
+$('sound').onclick=()=>{sound=!sound;$('sound').textContent='完成音效 · '+(sound?'开':'关')}
+function celebrate(row,check,all){
+  row.classList.remove('fresh')
+  void row.offsetWidth
+  row.classList.add('fresh')
+  const sparks=document.createElement('span')
+  sparks.className='sparks'
+  for(let i=0;i<8;i++){
+    const dot=document.createElement('i')
+    dot.style.setProperty('--a',i*45+14+'deg')
+    dot.style.setProperty('--spark',['#1d9d82','#ed9e37','#93c98d'][i%3])
+    sparks.append(dot)
+  }
+  check.append(sparks)
+  clearTimeout(row.expiry)
+  row.expiry=setTimeout(()=>{sparks.remove();row.classList.remove('fresh')},850)
+  chime(all)
+}
+let removed,undoTimer
+function dismissUndo(){
+  clearTimeout(undoTimer)
+  removed=null
+  $('notice').hidden=true
+}
+function removeTask(t){
+  const a=data().tasks, index=a.indexOf(t)
+  if(index<0)return
+  a.splice(index,1)
+  removed={t,index,a}
+  tasks();stamp()
+  $('notice').hidden=false
+  clearTimeout(undoTimer)
+  undoTimer=setTimeout(dismissUndo,6000)
+}
+$('undo').onclick=()=>{
+  if(!removed)return
+  const {t,index,a}=removed
+  a.splice(index,0,t)
+  dismissUndo();tasks();stamp()
+}
+function editTime(t){
+  const el=popup('完成时间'),v=document.createElement('input')
+  v.type='time';v.value=t[1];el.append(v)
+  action(el,'确定',()=>{if(v.value){t[1]=v.value;finish()}})
+}
+function makeCard(t){
+  const row=document.createElement('div')
+  row.className='task'
+  const check=action(row,'',()=>{
+    const d=new Date()
+    t[1]=t[1]?'':pad(d.getHours())+':'+pad(d.getMinutes())
+    paint()
+    const all=progress(!!t[1])
+    if(t[1])celebrate(row,check,all)
+    stamp()
+  })
+  check.className='check'
+  check.setAttribute('role','checkbox')
+  const input=document.createElement('textarea')
+  input.value=t[0];input.rows=2;input.setAttribute('aria-label','编辑任务')
+  row.append(input)
+  function fit(){
+    input.style.height='44px'
+    input.style.height=Math.min(108,Math.max(44,input.scrollHeight))+'px'
+  }
+  input.oninput=()=>{
+    fit()
+    if(input.value.trim()){
+      t[0]=input.value.trim()
+      check.setAttribute('aria-label',t[0])
+      remove.setAttribute('aria-label','删除 '+t[0])
+      stamp()
+    }
+  }
+  input.onblur=()=>{input.value=t[0];fit()}
+  input.onkeydown=e=>{
+    if(e.isComposing)return
+    if(e.key==='Enter'){e.preventDefault();$('draft').focus()}
+    if(e.key==='Escape')input.blur()
+  }
+  const meta=document.createElement('div')
+  meta.className='meta'
+  row.append(meta)
+  const tag=action(meta,'',()=>{
+    t[2]=t[2]==='Core'?'Sup':'Core'
+    const a=data().tasks
+    a.push(a.splice(a.indexOf(t),1)[0])
+    tasks(t)
+    stamp()
+  })
+  const time=action(meta,'',()=>editTime(t))
+  time.className='time';time.title='修改完成时间'
+  const remove=action(row,'×',()=>removeTask(t))
+  remove.className='remove';remove.title='删除任务';remove.setAttribute('aria-label','删除 '+t[0])
+  function paint(){
+    row.classList.toggle('done',!!t[1])
+    row.classList.remove('fresh')
+    check.setAttribute('aria-checked',!!t[1])
+    check.setAttribute('aria-label',t[0])
+    check.innerHTML='<span class="disc">'+(t[1]?icon('check'):'')+'</span>'
+    time.hidden=!t[1]
+    time.innerHTML=t[1]?icon('clock')+' '+t[1]:''
+    tag.className='tag '+t[2]
+    tag.innerHTML=icon(t[2])+t[2]
+    tag.title='切换为 '+(t[2]==='Core'?'Sup':'Core')
+  }
+  paint()
+  requestAnimationFrame(fit)
+  return row
+}
+function tasks(reveal){
+  const a=data().tasks
+  sortTasks(a)
+  const list=$('list'),scroll=list.scrollTop
+  list.replaceChildren(...a.map(makeCard))
+  list.scrollTop=scroll
+  if(reveal)list.children[a.indexOf(reveal)]?.scrollIntoView({block:'nearest'})
+  progress()
+}
+function add(){
+  const text=$('draft').value.trim()
+  $('draft').value=''
+  if(!text)return
+  const task=[text,'',data().kind==='Sup'?'Sup':'Core']
+  data().tasks.push(task)
+  tasks(task);stamp()
+}
+const draft=$('draft')
+draft.onkeydown=e=>{
+  if(e.isComposing)return
+  if(e.key==='Enter'){e.preventDefault();add()}
+  if(e.key==='Escape'){draft.value='';draft.blur()}
+}
+// Let an existing control receive the click before inserting a new card.
+let clicking=false
+document.addEventListener('pointerdown',()=>{clicking=true},true)
+function commitAfterPointer(){
+  clicking=false
+  if(document.activeElement!==draft&&draft.value)add()
+}
+document.addEventListener('pointerup',()=>setTimeout(commitAfterPointer,0),true)
+window.addEventListener('blur',()=>{clicking=false;add()})
+document.addEventListener('pointercancel',commitAfterPointer,true)
+draft.onblur=()=>{if(!clicking)add()}
+$('submit').onclick=$('add').onclick=()=>{add();draft.focus()}
+function render(){calendar();tasks();$('note').value=data().note}
+$('note').oninput=()=>{data().note=$('note').value;stamp()}
+$('prev').onclick=()=>jump(n-7);$('next').onclick=()=>jump(n+7);$('today').onclick=()=>jump(4)
+$('expand').onclick=()=>{$('note').style.height=$('note').style.height?'':'180px';$('note').focus()}
+$('more').onclick=()=>{$('menu').hidden=!$('menu').hidden}
+document.addEventListener('click',e=>{if(!e.target.closest('#more'))$('menu').hidden=true})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('menu').hidden=true})
+$('density').onclick=()=>{$('density').textContent=$('card').classList.toggle('small')?'标准显示':'紧凑显示'}
+$('hide').onclick=()=>{$('card').hidden=true;$('restore').hidden=false}
+$('restore').onclick=()=>{$('card').hidden=false;$('restore').hidden=true}
+$('close').onclick=()=>$('dialog').close()
+$('journal').onclick=$('preview').onclick=()=>{add();let el=popup('本周周记 · 样稿'),p=document.createElement('pre');el.append(p);for(let i=first();i<first()+7;i++){let d=data(i);p.textContent+=iso(day(i))+'  '+(d.kind==='blank'?'':d.kind)+'\n'+d.tasks.map(t=>'- ['+(t[1]?'x':' ')+'] '+t[0]+' '+t[1]+'\n').join('')+d.note+'\n\n'}}
+jump(n)
+</script></html>
