@@ -6,9 +6,12 @@ struct Logger {
     func notice(_ message: String) {}
 }
 protocol NSApplicationDelegate {}
+protocol NSPopoverDelegate: AnyObject {}
 
 @MainActor let NSApp = NSApplication()
 @MainActor final class NSApplication {
+    enum TerminateReply { case terminateNow, terminateLater }
+    func reply(toApplicationShouldTerminate: Bool) {}
     var mainMenu: NSMenu?
     var activations = 0
     func activate(ignoringOtherApps: Bool) { activations += 1 }
@@ -41,6 +44,7 @@ final class Button {
 final class NSPopover {
     enum Behavior { case transient }
     enum Edge { case minY }
+    weak var delegate: NSPopoverDelegate?
     var behavior = Behavior.transient
     var contentViewController: NSHostingController?
     var isShown = false
@@ -59,6 +63,11 @@ struct Panel { let diary: Diary }
 final class Diary {
     var confirm = false
     var dirty = false
+    var needsSave: Bool { dirty }
+    var navigating = false
+    var saves = 0
+    func save() { saves += 1 }
+    func flush() async -> Bool { !dirty }
     var reads = 0
     func read(_ date: Date) { reads += 1 }
 }
@@ -94,6 +103,12 @@ final class Diary {
               panel.contentViewController?.forcedKeys == 0 else { exit(9) }
         delegate.applicationDidResignActive(Notification(name: .init("resign")))
         guard !panel.isShown, delegate.diary.dirty else { exit(10) }
+        guard panel.delegate === delegate else { exit(11) }
+        delegate.popoverWillClose(Notification(name: .init("close")))
+        guard delegate.diary.saves == 1,
+              delegate.applicationShouldTerminate(NSApp) == .terminateLater else { exit(12) }
+        delegate.diary.dirty = false
+        guard delegate.applicationShouldTerminate(NSApp) == .terminateNow else { exit(13) }
         print("1000 manual cycles and deactivation passed without reloading dirty data")
     }
 }
