@@ -83,7 +83,10 @@ h2{font-size:18px;letter-spacing:-.3px}
 .B .task,.C .task{grid-template-columns:40px minmax(0,1fr) auto;gap:5px;padding:5px 28px 5px 2px}
 .B .meta,.C .meta{gap:5px;flex-direction:row-reverse}
 .B .disc{border-radius:8px}
-.B .task{border-radius:14px}.B .task.done{background:var(--soft)}
+.B .list{gap:5px}
+.B .status{margin-bottom:12px}
+.B .composer{margin-top:7px}
+.B .task{border-radius:13px;padding-block:1px}.B .task.done{background:var(--soft)}
 .B .type{height:36px}
 .C .list{gap:12px}
 .group{border-radius:16px;background:white;border:1px solid #18261a1a}
@@ -102,8 +105,6 @@ h2{font-size:18px;letter-spacing:-.3px}
 .composer button{width:33px;height:35px;font-size:20px}
 .composer input{flex:1;min-width:0;outline:none;font-size:14px}
 .composer input:placeholder-shown+button{visibility:hidden}
-.undo{display:flex;align-items:center;justify-content:space-between;margin-top:6px;padding:0 13px;height:42px;background:#203831;color:white;border-radius:12px;z-index:5;font-size:13px}
-.undo button{color:#c4ffe7;height:100%;font-weight:600}
 .desc{margin:16px 6px;line-height:1.65;font-size:13px;color:#53625f}
 .legend{justify-content:center;flex-wrap:wrap;font-size:13px;gap:8px 24px;color:#53605e;margin:19px 0 0}
 .legend span{display:flex;align-items:center;gap:6px}
@@ -138,6 +139,10 @@ dialog h3{margin-bottom:16px}
 .kinds button[aria-pressed=true]{background:#ffecdb;color:var(--core);box-shadow:0 1px 3px #54331422}
 .kinds button.Sup[aria-pressed=true]{background:#d6f6e8;color:var(--sup)}
 .B .fill{background:linear-gradient(95deg,#278def,var(--hit))}
+.B .fill::after{content:"";position:absolute;right:-4px;top:-1px;width:8px;height:8px;background:var(--hit);border-radius:50%;box-shadow:0 0 0 2px white}
+.B .fill.empty::after{display:none}
+.B .beat{position:absolute;right:-12px;top:-9px;width:24px;height:24px;color:var(--hit);opacity:0;pointer-events:none;filter:drop-shadow(0 0 2px white)}
+.B[data-stage="3"] .fill::after{background:#ffaf22}
 .B[data-stage="1"]{--hit:#315bd9;--spark:#58cdff}
 .B[data-stage="2"]{--hit:#5243d7;--spark:#9d74ff}
 .B[data-stage="3"]{--hit:#6441c8;--spark:#ff9e25}
@@ -169,7 +174,7 @@ dialog h3{margin-bottom:16px}
 <button id="resetBtn"><svg><use href="#reset"/></svg>重置</button>
 </div></div>
 <div class="board"></div>
-<div class="legend"><span><svg><use href="#check"/></svg>点行内空白勾选，点标题编辑</span><span>添加时按 Tab 切换分类</span><span><svg><use href="#switch"/></svg>点分类切换 Core / Sup</span><span><svg><use href="#clock"/></svg>点时间修改</span><span><svg><use href="#cross"/></svg>移入后点 × 删除</span></div>
+<div class="legend"><span><svg><use href="#check"/></svg>点行内空白勾选，点标题编辑</span><span>添加时按 Tab 切换分类</span><span><svg><use href="#switch"/></svg>点分类切换 Core / Sup</span><span><svg><use href="#clock"/></svg>点时间修改</span><span><svg><use href="#cross"/></svg>点 × 删除，⌘Z 撤销</span></div>
 </div>
 <dialog id="picker"><form method="dialog"><h3>完成时间</h3><input aria-label="完成时间" type="time" required><button value="ok">确定</button> <button value="cancel" formnovalidate>取消</button></form></dialog>
 <script>
@@ -241,6 +246,23 @@ function feedback(key,row,section,groupDone,all){
   motion(wave,[{clipPath:'circle(0% at 22px 50%)',opacity:.38+.08*stage},
    {clipPath:'circle(145% at 22px 50%)',opacity:.21+.06*stage,offset:.64},
    {opacity:0,clipPath:'circle(145% at 22px 50%)'}],360+90*stage,true)
+  // The pulse follows the moving end of the progress bar.
+  if(!reduced.matches){
+   const fill=section.querySelector('.fill')
+   fill.querySelector('.beat')?.remove()
+   fill.insertAdjacentHTML('beforeend',icon('pulse'))
+   const beat=fill.lastElementChild
+   beat.classList.add('beat')
+   motion(beat,[{opacity:0,transform:'scale(.25)'},{opacity:1,offset:.45,transform:'scale('+(1+stage*.17)+')'},{opacity:0,transform:'translateY(-7px) scale(.8)'}],440+stage*80,true)
+   if(all){
+    const checks=[...section.querySelectorAll('.disc')].reverse()
+    checks.forEach((item,i)=>{
+     if(item!==disc)item.animate([
+      {transform:'scale(1)'},{transform:'scale(1.24)',background:'#f1a223',offset:.4},{transform:'scale(1)'}
+     ],{delay:100+i*Math.min(65,420/checks.length),duration:310,easing:'ease-out'}).id='finish'
+    })
+   }
+  }
   if(stage>=1)motion(disc,{boxShadow:['0 0 0 0 #6670ff88','0 0 0 16px #6670ff00']},420)
   if(stage>=2)burst(disc,all?18:9,all?58:36)
   if(all)motion(section.querySelector('.panel'),{boxShadow:['0 0 0 0 #ffb62700','0 0 0 4px #ffbf4577','0 0 0 10px #ffb62700']},710)
@@ -273,19 +295,23 @@ function stageFor(done,total){
  return done/total>=.5?1:0
 }
 function variant(key,title,subtitle){
- let tasks=sample(),timer
+ const tasks=sample()
  const section=document.createElement('section')
  section.className='variant '+key
  section.innerHTML='<div class="title"><b class="letter">'+key+'</b><h2>'+title+'</h2><p>'+subtitle+'</p></div>'+
  '<div class="panel"><div class="status"><h3>计划</h3><span class="score" aria-live="polite"></span><div class="track"><div class="fill"></div></div></div><div class="list"></div>'+
  '<form class="composer"><button aria-label="添加任务">＋</button><input aria-label="新任务" placeholder="添加任务" aria-keyshortcuts="Tab" title="Tab 切换分类，回车添加，Shift + Tab 返回"><button aria-label="确认添加">↵</button><div class="kinds" role="group" aria-label="新任务分类"><button type="button" aria-pressed="true">Core</button><button type="button" class="Sup" aria-pressed="false">Sup</button></div></form>'+
- '<div class="undo" hidden>已删除任务<button>撤销</button></div></div>'
+ '</div>'
  board.append(section)
- const find=s=>section.querySelector(s),list=find('.list'),undo=find('.undo'),draft=find('input')
+ const find=s=>section.querySelector(s),list=find('.list'),draft=find('input')
  function progress(){
   const count=tasks.filter(t=>t.time).length,all=count>0&&count===tasks.length
-  if(key==='B')section.dataset.stage=stageFor(count,tasks.length)
+  if(key==='B'){
+   section.dataset.stage=stageFor(count,tasks.length)
+   if(!all)for(const anim of section.getAnimations({subtree:true}))if(anim.id==='finish')anim.cancel()
+  }
   find('.score').textContent=(all?'全部完成！':'已完成 ')+count+' / '+tasks.length
+  find('.fill').classList.toggle('empty',!count)
   find('.fill').style.width=(100*count/(tasks.length||1))+'%'
   for(const head of list.querySelectorAll('.group-head')){
    const group=tasks.filter(t=>head.classList.contains(t.type))
@@ -348,9 +374,8 @@ function variant(key,title,subtitle){
   remove.onclick=()=>{
    const index=tasks.indexOf(t)
    tasks.splice(index,1);draw()
-   clearTimeout(timer);undo.hidden=false
-   undo.querySelector('button').onclick=()=>{tasks.splice(index,0,t);undo.hidden=true;draw()}
-   timer=setTimeout(()=>undo.hidden=true,4500)
+   deleted.push(()=>{tasks.splice(index,0,t);draw()})
+   if(deleted.length>50)deleted.shift()
   }
   sync()
   return row
@@ -397,7 +422,15 @@ function variant(key,title,subtitle){
  }
  draw()
 }
+const deleted=[]
+document.addEventListener('keydown',e=>{
+ if(e.isComposing||e.shiftKey||e.altKey||!(e.metaKey||e.ctrlKey)||e.key.toLowerCase()!=='z')return
+ if(!deleted.length||picker.open||e.target.isContentEditable||e.target.closest?.('input,textarea'))return
+ e.preventDefault()
+ deleted.pop()()
+})
 function reset(){
+ deleted.length=0
  board.replaceChildren()
  variant('A','双列小卡','翠绿弹跳 · 勾上时迸出一圈星点')
  variant('B','单行卡片','渐强波纹 · 越接近完成，反馈越强')
