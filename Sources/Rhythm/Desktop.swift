@@ -11,6 +11,7 @@ final class CardWindow: NSWindow {
     private var window: NSWindow?
     private weak var diary: Diary?
     static let desktopLevel = NSWindow.Level(rawValue:Int(CGWindowLevelForKey(.desktopIconWindow))+1)
+    private var returnToDesktop: Task<Void,Never>?
     private var rollover: Timer?
     private var today = Date()
 
@@ -51,16 +52,41 @@ final class CardWindow: NSWindow {
     }
 
     private func applyLayer() {
+        returnToDesktop?.cancel()
+        returnToDesktop = nil
         guard let w = window, let diary else { return }
         w.level = diary.onDesktop ? Self.desktopLevel : .normal
         w.collectionBehavior = diary.onDesktop ? [.canJoinAllSpaces,.stationary,.ignoresCycle] : [.moveToActiveSpace]
     }
+    func windowDidBecomeKey(_ notification: Notification) {
+        returnToDesktop?.cancel()
+        returnToDesktop = nil
+    }
     func windowDidResignKey(_ notification: Notification) { applyLayer() }
-    func applicationInactive() { applyLayer() }
+    func applicationInactive() {
+        if returnToDesktop == nil { applyLayer() }
+    }
 
-    func restoreIfNeeded() {
-        guard let w = window, !w.isVisible else { return }
+    // isVisible also describes a completely covered window. A single temporary
+    // level change reveals the card without activating the app or forcing key focus.
+    func prepareReveal() {
+        guard let w = window, diary?.onDesktop == true else { return }
+        w.level = .floating
+        guard !w.isKeyWindow, returnToDesktop == nil else { return }
+        returnToDesktop = Task { [weak self] in
+            do { try await Task.sleep(for:.seconds(15)) } catch { return }
+            self?.finishReveal()
+        }
+    }
+
+    func finishReveal() {
+        guard window?.isKeyWindow == false else { return }
         applyLayer()
+    }
+
+    func reveal() {
+        guard let w = window else { return }
+        prepareReveal()
         w.orderFront(nil)
     }
 
@@ -96,12 +122,10 @@ final class CardWindow: NSWindow {
         w.center()
         w.setFrameAutosaveName("RhythmCardPosition")
         w.setContentSize(NSSize(width:356,height:w.frame.height))
-        w.orderFront(nil)
+        reveal()
         diary.showDesktop = { [weak self] in
-            guard let w = self?.window else { return }
             (NSApp.delegate as? Delegate)?.popover.performClose(nil)
-            w.level = .normal
-            w.orderFront(nil)
+            self?.reveal()
         }
         diary.toggleLayer = { [weak self, weak diary] in
             guard let diary else { return }

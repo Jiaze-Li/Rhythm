@@ -25,8 +25,20 @@ import WebKit
         XCTAssertEqual(card.level.rawValue,Int(CGWindowLevelForKey(.desktopIconWindow))+1)
         XCTAssertLessThan(card.level.rawValue,NSWindow.Level.normal.rawValue)
         XCTAssertTrue(card.collectionBehavior.contains(.canJoinAllSpaces))
+        desktop.prepareReveal()
+        XCTAssertEqual(card.level,.floating)
+        XCTAssertFalse(card.isKeyWindow)
+        for _ in 0..<100 { desktop.prepareReveal() }
+        desktop.finishReveal()
+        XCTAssertEqual(card.level,Desktop.desktopLevel)
+        XCTAssertFalse(card.isVisible)
+        desktop.prepareReveal()
+        desktop.windowDidBecomeKey(Notification(name:NSWindow.didBecomeKeyNotification))
+        desktop.windowDidResignKey(Notification(name:NSWindow.didResignKeyNotification))
+        XCTAssertEqual(card.level,Desktop.desktopLevel)
         diary.onDesktop = false
         desktop.applicationInactive()
+        desktop.prepareReveal()
         XCTAssertEqual(card.level,.normal)
         XCTAssertFalse(card.isVisible)
         diary.onDesktop = true

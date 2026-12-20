@@ -196,7 +196,7 @@ import SwiftUI
     }
     func applicationShouldHandleReopen(_ sender: NSApplication,hasVisibleWindows flag: Bool) -> Bool {
         // Keep the transient panel closed and preserve the selected date and draft.
-        desktop.restoreIfNeeded()
+        desktop.reveal()
         return false
     }
 }
