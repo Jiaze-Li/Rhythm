@@ -4,6 +4,8 @@ import SwiftUI
 
 @MainActor final class Diary: ObservableObject {
     private let store: Store
+    @Published var planHeight: CGFloat = 130
+    var fitDesktop: (CGFloat) -> Void = { _ in }
     var showDesktop: () -> Void = {}
     @Published var revision = UUID()
     func receiveTasks(_ rows: [Any]) throws {

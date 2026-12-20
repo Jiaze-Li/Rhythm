@@ -12,6 +12,23 @@ import WebKit
         return diary
     }
 
+    func testWindowFitsScreenAndPreservesTopEdge() async {
+        let screen = NSRect(x:-1400,y:80,width:1400,height:840)
+        let frame = NSRect(x:-820,y:380,width:456,height:500)
+        let grown = Desktop.fittedFrame(frame,height:680.2,screen:screen)
+        XCTAssertEqual(grown.maxY,frame.maxY)
+        XCTAssertEqual(grown.height,681)
+        XCTAssertEqual(grown.minX,frame.minX)
+        XCTAssertEqual(grown.width,frame.width)
+        let full = Desktop.fittedFrame(grown,height:4000,screen:screen)
+        XCTAssertEqual(full.height,screen.height)
+        XCTAssertEqual(full.minY,screen.minY)
+        XCTAssertEqual(Desktop.fittedFrame(full,height:4000,screen:screen),full)
+        let shrunk = Desktop.fittedFrame(full,height:500,screen:screen)
+        XCTAssertEqual(shrunk.maxY,full.maxY)
+        XCTAssertEqual(shrunk.height,500)
+    }
+
     func testMoveDeleteRestoreAndNotes() async throws {
         let diary = try fixture()
         let file = try XCTUnwrap(diary.snapshot?.url)

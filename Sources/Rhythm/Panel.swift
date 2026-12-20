@@ -1,6 +1,25 @@
 import SwiftUI
 
+// Uncompressed height = actual stack + any space lost by the two scrollable views.
+// Measuring only the stack would prevent a full window from growing.
+private struct ContentSize: PreferenceKey {
+    static var defaultValue: [String:CGFloat] = [:]
+    static func reduce(value: inout [String:CGFloat], nextValue: () -> [String:CGFloat]) {
+        value.merge(nextValue(),uniquingKeysWith:{ _,new in new })
+    }
+}
+private extension View {
+    func measure(_ key: String, desired: CGFloat? = nil) -> some View {
+        background(GeometryReader { proxy in
+            Color.clear.preference(key:ContentSize.self,value:[
+                key:desired.map { max(0,$0-proxy.size.height) } ?? proxy.size.height
+            ])
+        })
+    }
+}
+
 struct Panel: View {
+    @State private var noteHeight: CGFloat = 44
     @ObservedObject var diary: Diary
     var desktop = false
     let accent = Color(red: 0.88, green: 0.31, blue: 0.17)
@@ -88,7 +107,8 @@ struct Panel: View {
         if desktop {
             if diary.snapshot?.note.plans[diary.index].supported == true, let html = TaskBoard.html {
                 TaskBoard(diary:diary,html:html).id(diary.revision)
-                    .frame(minHeight:150,maxHeight:.infinity)
+                    .frame(minHeight:128,idealHeight:diary.planHeight,maxHeight:diary.planHeight)
+                    .measure("plan",desired:diary.planHeight)
                     .clipShape(RoundedRectangle(cornerRadius:16))
             } else {
                 Text("无法加载计划，请检查周记的 Core 和 Supportive 分区或重新安装。")
@@ -105,7 +125,15 @@ struct Panel: View {
                     }
                     TextEditor(text:$diary.entry.actual).scrollContentBackground(.hidden)
                         .accessibilityLabel("当日笔记")
-                }.font(.system(size:14)).frame(height:68)
+                }.font(.system(size:14))
+                .frame(minHeight:44,idealHeight:noteHeight,maxHeight:noteHeight)
+                .measure("notes",desired:noteHeight)
+                .background(alignment:.topLeading) {
+                    Text(verbatim:diary.entry.actual + "\u{200B}")
+                        .font(.system(size:14)).frame(maxWidth:.infinity,alignment:.leading)
+                        .padding(.horizontal,5).fixedSize(horizontal:false,vertical:true)
+                        .measure("text").hidden().accessibilityHidden(true)
+                }
             }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
             .background(Color.white,in:RoundedRectangle(cornerRadius:14))
         } else {
@@ -147,6 +175,13 @@ struct Panel: View {
             }
             if diary.snapshot == nil { Button("打开桌面计划") { diary.showDesktop() } }
         }.padding(.horizontal,16).padding(.vertical,12)
+        .measure("total")
+        .onPreferenceChange(ContentSize.self) { sizes in
+            guard desktop, let total = sizes["total"], total > 0 else { return }
+            let desired = min(16000,max(44,ceil(sizes["text"] ?? 0)+10))
+            if noteHeight != desired { noteHeight = desired; return }
+            diary.fitDesktop(total + (sizes["plan"] ?? 0) + (sizes["notes"] ?? 0))
+        }
         .frame(minWidth:desktop ? 380 : 388,maxWidth:desktop ? .infinity : 388,maxHeight:desktop ? .infinity : nil,alignment:.top)
         .background(Color(nsColor:.windowBackgroundColor))
         .tint(accent).disabled(diary.navigating)

@@ -7,9 +7,38 @@ import WebKit
     private var rollover: Timer?
     private var today = Date()
 
+    private var requestedHeight: CGFloat = 0
+    private var resize: Task<Void,Never>?
+
+    static func fittedFrame(_ frame: NSRect, height: CGFloat, screen: NSRect) -> NSRect {
+        var result = frame
+        result.size.height = min(ceil(height),screen.height)
+        result.origin.y = max(screen.minY,min(screen.maxY,frame.maxY) - result.height)
+        return result
+    }
+
+    private func fit(_ height: CGFloat) {
+        requestedHeight = height
+        resize?.cancel()
+        resize = Task { [weak self] in
+            do { try await Task.sleep(for:.milliseconds(60)) } catch { return }
+            guard let w = self?.window, !w.inLiveResize, !w.isMiniaturized,
+                  !w.styleMask.contains(.fullScreen), let screen = w.screen else { return }
+            let chrome = w.frame.height - w.contentRect(forFrameRect:w.frame).height
+            let next = Self.fittedFrame(w.frame,height:max(w.contentMinSize.height,height)+chrome,
+                                        screen:screen.visibleFrame.insetBy(dx:0,dy:6))
+            guard abs(w.frame.height-next.height) >= 1 else { return }
+            w.setFrame(next,display:true)
+        }
+    }
+    func windowDidChangeScreen(_ notification: Notification) { if requestedHeight>0 { fit(requestedHeight) } }
+    func windowDidEndLiveResize(_ notification: Notification) { if requestedHeight>0 { fit(requestedHeight) } }
+    func windowDidDeminiaturize(_ notification: Notification) { if requestedHeight>0 { fit(requestedHeight) } }
+    func windowDidExitFullScreen(_ notification: Notification) { if requestedHeight>0 { fit(requestedHeight) } }
+
     func start(_ diary: Diary) {
         diary.read(Date())
-        let height = min(760, (NSScreen.main?.visibleFrame.height ?? 800) - 52)
+        let height = min(545, (NSScreen.main?.visibleFrame.height ?? 800) - 52)
         let frame = NSRect(x:0,y:0,width:456,height:height)
         let w = NSWindow(contentRect:frame,styleMask:[.titled,.closable,.resizable,.miniaturizable],
                          backing:.buffered,defer:false)
@@ -20,8 +49,9 @@ import WebKit
         w.titlebarAppearsTransparent = true
         w.backgroundColor = NSColor(white:0.98,alpha:1)
         w.appearance = NSAppearance(named:.aqua)
-        w.contentMinSize = NSSize(width:390,height:580)
+        w.contentMinSize = NSSize(width:390,height:430)
         w.delegate = self
+        diary.fitDesktop = { [weak self] in self?.fit($0) }
         let host = NSHostingView(rootView:Panel(diary:diary,desktop:true))
         host.sizingOptions = []
         w.contentView = host
@@ -70,7 +100,10 @@ struct TaskBoard: NSViewRepresentable {
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard message.frameInfo.isMainFrame, let diary, revision == diary.revision,
                   let body = message.body as? [String:Any] else { return }
-            if let sound = body["sound"] as? Bool {
+            if let height = body["height"] as? NSNumber {
+                let value = max(128,min(16000,CGFloat(height.doubleValue)))
+                if diary.planHeight != value { diary.planHeight = value }
+            } else if let sound = body["sound"] as? Bool {
                 UserDefaults.standard.set(!sound,forKey:"mute")
             } else if let rows = body["tasks"] as? [Any] {
                 do { try diary.receiveTasks(rows) }
