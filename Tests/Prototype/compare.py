@@ -18,9 +18,16 @@ try {
   for(const section of board.children){
    const find=s=>section.querySelector(s), rows=()=>[...section.querySelectorAll('.task')]
    const n=index===1?8:4
-   expect(rows().length===n && section.querySelectorAll('.done').length===2,'independent sample')
+   expect(rows().length===n && section.querySelectorAll('.done').length===0,'independent sample')
    const positions=rows().map(r=>r.querySelector('.check').getBoundingClientRect().top)
-   for(const box of section.querySelectorAll('.task:not(.done) .check'))box.click()
+   const widths=rows().map(r=>r.querySelector('textarea').clientWidth)
+   rows().forEach((r,j)=>{
+    r.querySelector('.check').click()
+    expect(r.querySelector('textarea').clientWidth===widths[j],'title reflow')
+    if(section.classList.contains('B')){
+     expect(+section.dataset.stage===(n===4?[0,1,2,3]:[0,0,0,1,1,2,2,3])[j],'stage')
+    }
+   })
    expect(find('.score').textContent.includes('全部完成'),'completed')
    rows().forEach((row,i)=>{
     expect(Math.abs(row.querySelector('.check').getBoundingClientRect().top-positions[i])<1,'movement '+section.className)
@@ -40,11 +47,15 @@ try {
    find('.undo button').click();expect(rows().length===n,'restore')
    find('input').value='  ';find('form').requestSubmit()
    expect(rows().length===n,'ignore empty')
+   find('.kinds .Sup').click()
    find('input').value='测试';find('form').requestSubmit()
-   expect(rows().length===n+1,'add')
+   expect(rows().length===n+1 && rows().at(-1).querySelector('.type.Sup'),'add Sup')
+   find('.kinds button').click()
+   find('input').value='新核心任务';find('form').requestSubmit()
+   expect(rows().find(r=>r.querySelector('textarea').value==='新核心任务').querySelector('.type.Core'),'add Core')
   }
   document.querySelector('#resetBtn').click()
-  expect(board.querySelectorAll('.done').length===6,'reset')
+  expect(board.querySelectorAll('.done').length===0,'reset')
  }
   document.title='TEST-PASS'
 } catch(err) { document.title='FAILED '+err }

@@ -122,6 +122,25 @@ dialog h3{margin-bottom:16px}
 @media(max-width:1090px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}.wrap{max-width:980px}}
 @media(max-width:740px){.board{grid-template-columns:1fr}.wrap{max-width:525px}.line{margin:22px 0}.tools{gap:6px}.tools>button{padding:0 9px}.scenarios button{padding:0 9px}.title{margin-bottom:11px}header small{display:none}.desc{margin:10px 3px 16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Keep the same text column even when the timestamp is hidden. */
+.B .meta,.C .meta{display:grid;grid-template-columns:68px auto}
+.B .time,.C .time{grid-area:1/1;width:100%}
+.B .type,.C .type{grid-area:1/2}
+@container(max-width:395px){.B .meta{grid-template-columns:48px auto}}
+.composer{gap:3px;height:44px}
+.composer input{width:0}
+.kinds{display:flex;gap:2px;background:#edf0ef;border-radius:10px;padding:3px}
+.kinds button{font:600 12px system-ui;width:49px;height:31px;border-radius:8px;color:#566967}
+.kinds button[aria-pressed=true]{background:#ffecdb;color:var(--core);box-shadow:0 1px 3px #54331422}
+.kinds button.Sup[aria-pressed=true]{background:#d6f6e8;color:var(--sup)}
+.B .fill{background:linear-gradient(95deg,#278def,var(--hit))}
+.B[data-stage="1"]{--hit:#315bd9;--spark:#58cdff}
+.B[data-stage="2"]{--hit:#5243d7;--spark:#9d74ff}
+.B[data-stage="3"]{--hit:#6441c8;--spark:#ff9e25}
+.B .letter{background:#236ac7}
+.B .score,.B .letter{transition:color .2s}
+.B .disc{transition:transform .15s,background .18s}
 </style>
 <svg style="display:none"><defs>
 <symbol id="pulse" viewBox="0 0 24 24"><path stroke-width="2.5" d="M1 12h5l3-10 5 20 3-14 2 4h4"/></symbol>
@@ -140,7 +159,7 @@ dialog h3{margin-bottom:16px}
 </defs></svg>
 <div class="wrap">
 <header><svg><use href="#pulse"/></svg>Rhythm <span>桌面组件</span><small>交互样稿 · 不写入 Obsidian</small></header>
-<div class="line"><div><h1>同一份计划，三种手感</h1><p>试着勾完每版剩下的两项。三版独立操作，切换示例会重置。</p></div>
+<div class="line"><div><h1>同一份计划，三种手感</h1><p>试试 B 版，从第一项勾到最后一项。切换示例会重置。</p></div>
 <div class="tools">
 <div class="scenarios" role="group" aria-label="任务示例"><button aria-pressed="true">日常 4 项</button><button aria-pressed="false">忙碌 8 项</button><button aria-pressed="false">长标题</button></div>
 <button id="audioBtn" aria-pressed="true"><svg><use href="#audio"/></svg>音效开</button>
@@ -198,11 +217,13 @@ function burst(target,n,r){
 }
 function feedback(key,row,section,groupDone,all){
  const disc=row.querySelector('.disc')
+ const stage=Number(section.dataset.stage||0)
+ row.querySelector('.wave')?.remove()
  if(!row.classList.contains('done')){
   motion(disc,{transform:['scale(.75)','scale(1)']},150)
   play([330]);return
  }
- motion(disc,{transform:(key==='A'?[.65,1.42,.92,1.09,1]:[.75,1.18,1]).map(x=>'scale('+x+')')},key==='A'?410:240)
+ motion(disc,{transform:(key==='A'?[.65,1.42,.92,1.09,1]:[.75,1.18+.08*stage,1]).map(x=>'scale('+x+')')},key==='A'?410:240)
  motion(disc.querySelector('svg'),{strokeDasharray:['0 28','28 28']},230)
  motion(row.querySelector('.time'),{opacity:[0,1],transform:['translateY(6px)','none']},270)
  motion(section.querySelector('.score'),{transform:['scale(1)','scale(1.15)','scale(1)']},300)
@@ -211,10 +232,15 @@ function feedback(key,row,section,groupDone,all){
   motion(disc,{boxShadow:['0 0 0 0 #08bd8877','0 0 0 15px #08bd8800']},395)
  }else if(key==='B'){
   const wave=document.createElement('i')
-  wave.className='wave';wave.style.background='#409aff'
+  wave.className='wave'
+  wave.style.background=['#409aff','linear-gradient(90deg,#52ccff,#527bff)','linear-gradient(90deg,#63bbff,#9662ff)','linear-gradient(100deg,#46b6ff,#ac75ff 55%,#ffbf45)'][stage]
   row.append(wave)
-  motion(wave,[{clipPath:'circle(0% at 22px 50%)',opacity:.52},{clipPath:'circle(145% at 22px 50%)',opacity:.28,offset:.66},{opacity:0,clipPath:'circle(145% at 22px 50%)'}],510,true)
-  motion(row,{transform:['translateX(0)','translateX(4px)','translateX(0)']},225)
+  motion(wave,[{clipPath:'circle(0% at 22px 50%)',opacity:.38+.08*stage},
+   {clipPath:'circle(145% at 22px 50%)',opacity:.21+.06*stage,offset:.64},
+   {opacity:0,clipPath:'circle(145% at 22px 50%)'}],360+90*stage,true)
+  if(stage>=1)motion(disc,{boxShadow:['0 0 0 0 #6670ff88','0 0 0 16px #6670ff00']},420)
+  if(stage>=2)burst(disc,all?18:9,all?58:36)
+  if(all)motion(section.querySelector('.panel'),{boxShadow:['0 0 0 0 #ffb62700','0 0 0 4px #ffbf4577','0 0 0 10px #ffb62700']},710)
  }else{
   motion(row,{backgroundColor:['#c8a9ff','#f8f4ff']},430)
   burst(disc,7,28)
@@ -225,32 +251,30 @@ function feedback(key,row,section,groupDone,all){
   }
  }
  if(all)burst(section.querySelector('.track'),28,94)
- play(all?[523,659,784,1047]:key==='A'?[660,988]:key==='B'?[784]:groupDone?[523,784,1047]:[523,659])
+ play(all?[784,988,1175,1568]:key==='A'?[660,988]:key==='B'?[[523],[659,784],[784,988,1175]][stage]:groupDone?[523,784,1047]:[523,659])
 }
 function sample(){
- const rows=[['核对图 3 数据','09:42','Core'],['写完第三节初稿','','Core'],['整理组会反馈','11:26','Sup'],['发图表给导师','','Sup']]
+ const rows=[['核对图 3 数据','','Core'],['写完第三节初稿','','Core'],['整理组会反馈','','Sup'],['发图表给导师','','Sup']]
  if(mode===1)rows.push(['复查实验参数','','Core'],['补充两组对照','','Core'],['预约会议室','','Sup'],['归档参考文献','','Sup'])
  if(mode===2){
   rows[0][0]='对照实验记录，核对图 3 中的误差范围和样本数'
   rows[1][0]='写完论文第三节初稿，解释两组实验结果的差异'
   rows[3][0]='把更新后的图表发给导师，确认下次讨论时间'
  }
- return rows.map(([name,time,type])=>({name,time,type}))
+ return rows.map(([name,,type])=>({name,time:'',type}))
 }
 function fit(field){
  field.style.height='0px'
  field.style.height=Math.min(100,Math.max(20,field.scrollHeight))+'px'
 }
-// Measure both states so a timestamp never pushes the next checkbox down.
 function sizeRow(row){
- const time=row.querySelector('.time'),field=row.querySelector('textarea')
- const hidden=time.hidden
- if(hidden){
-  time.hidden=false
-  time.innerHTML=icon('clock')+'00:00'
- }
- fit(field)
- time.hidden=hidden
+ fit(row.querySelector('textarea'))
+}
+function stageFor(done,total){
+ if(!total||!done)return 0
+ if(done===total)return 3
+ if(done/total>=.75||done===total-1)return 2
+ return done/total>=.5?1:0
 }
 function variant(key,title,subtitle){
  let tasks=sample(),timer
@@ -258,12 +282,13 @@ function variant(key,title,subtitle){
  section.className='variant '+key
  section.innerHTML='<div class="title"><b class="letter">'+key+'</b><h2>'+title+'</h2><p>'+subtitle+'</p></div>'+
  '<div class="panel"><div class="status"><h3>计划</h3><span class="score" aria-live="polite"></span><div class="track"><div class="fill"></div></div></div><div class="list"></div>'+
- '<form class="composer"><button aria-label="添加任务">＋</button><input aria-label="新任务" placeholder="添加任务，按回车确认"><button aria-label="确认添加">↵</button></form>'+
+ '<form class="composer"><button aria-label="添加任务">＋</button><input aria-label="新任务" placeholder="添加任务"><button aria-label="确认添加">↵</button><div class="kinds" role="group" aria-label="新任务分类"><button type="button" aria-pressed="true">Core</button><button type="button" class="Sup" aria-pressed="false">Sup</button></div></form>'+
  '<div class="undo" hidden>已删除任务<button>撤销</button></div></div>'
  board.append(section)
  const find=s=>section.querySelector(s),list=find('.list'),undo=find('.undo'),draft=find('input')
  function progress(){
   const count=tasks.filter(t=>t.time).length,all=count>0&&count===tasks.length
+  if(key==='B')section.dataset.stage=stageFor(count,tasks.length)
   find('.score').textContent=(all?'全部完成！':'已完成 ')+count+' / '+tasks.length
   find('.fill').style.width=(100*count/(tasks.length||1))+'%'
   for(const head of list.querySelectorAll('.group-head')){
@@ -340,10 +365,17 @@ function variant(key,title,subtitle){
   list.querySelectorAll('.task').forEach(sizeRow)
   progress()
  }
+ let draftType='Core'
+ const options=find('.kinds').querySelectorAll('button')
+ for(const option of options)option.onclick=()=>{
+  draftType=option.textContent
+  options.forEach(btn=>btn.setAttribute('aria-pressed',btn===option))
+  draft.focus()
+ }
  find('form').onsubmit=e=>{
   e.preventDefault()
   if(draft.value.trim()){
-   const t={name:draft.value.trim(),type:'Core',time:''}
+   const t={name:draft.value.trim(),type:draftType,time:''}
    tasks.push(t);draft.value='';draw()
    motion(t.row,{opacity:[.4,1],transform:['scale(.95)','none']},220)
   }
@@ -356,7 +388,7 @@ function variant(key,title,subtitle){
 function reset(){
  board.replaceChildren()
  variant('A','双列小卡','翠绿弹跳 · 勾上时迸出一圈星点')
- variant('B','单行卡片','蓝色波纹 · 从勾选框铺满整张卡')
+ variant('B','单行卡片','渐强波纹 · 越接近完成，反馈越强')
  variant('C','分类合并','紫色点亮 · 每完成一组再庆祝一次')
  scenarios.forEach((btn,i)=>btn.setAttribute('aria-pressed',mode===i))
 }
