@@ -1,0 +1,91 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rhythm · 桌面交互样稿</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 8px;background:radial-gradient(ellipse at 18% 76%,#94ae51,transparent 56%),radial-gradient(ellipse at 84% 18%,#6379ae,transparent 60%),linear-gradient(155deg,#bea1af,#9e5340 32%,#264e38 65%,#859947);background-attachment:fixed;font:15px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#20272e}
+:root{--green:#087365;--orange:#cc481e;--sub:#5e666d}button,input,textarea{font:inherit;color:inherit;background:none;border:0;min-width:0;padding:0}button{cursor:pointer;border-radius:9px}button:hover{background:#00000009}button:active{transform:scale(.97)}button:focus-visible{outline:2px solid var(--orange)}[hidden]{display:none!important}svg{width:1.15em;height:1.15em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.row{display:flex;align-items:center;gap:8px}.push{margin-left:auto}main{background:linear-gradient(155deg,#fff,#fbfbf7f7);border-radius:28px;padding:20px 23px;box-shadow:0 16px 45px #12233238;position:relative;width:min(448px,96vw)}h1,h2,h3{margin:0;font-weight:650}h1{font:700 20px ui-rounded,-apple-system,sans-serif;letter-spacing:-.6px}h2{font-size:23px}h3{font-size:17px}.muted,small,footer{color:var(--sub)}header small{font-size:12px;font-weight:600}#more{font-size:19px;width:28px;height:28px}nav{margin:14px 0 12px}nav button{font-size:18px;width:24px;height:26px}nav #today{width:auto;font-size:12px;background:#0001;padding:0 11px;border-radius:20px}
+#days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:21px}.Core{--c:var(--orange)}.Sup{--c:var(--green)}.Rest{--c:#5859b8}.blank{--c:#737980}
+.day{border-radius:15px;height:98px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;color:var(--c);font:600 12px ui-rounded,-apple-system,sans-serif;background:color-mix(in srgb,var(--c) 10%,transparent)}.day:hover,.day[aria-pressed=true]{background:color-mix(in srgb,var(--c) 15%,white)}.day[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--c)}.day b{font-size:18px}.day svg{width:19px;height:19px;margin:4px 0 1px}.day span{font-size:11px}
+#progress{font-size:13px;font-weight:600;color:var(--green)}#meter{height:5px;width:75px;background:#0001;border-radius:5px;overflow:hidden}#bar{background:var(--green);height:100%;transition:width .28s;border-radius:5px}
+#list{margin-top:9px;max-height:260px;overflow:auto;padding:2px 0}.task{min-height:37px;gap:11px}.task input{width:0;flex:1;outline:none;padding:5px 0}.task input:focus,textarea:focus{box-shadow:0 1px var(--orange)}.check{border:1.6px solid #b9bdc1;border-radius:50%;width:22px;height:22px;margin-left:3px;position:relative;flex:none}.done .check{background:var(--green);border-color:transparent;color:white}.done input:not(:focus){text-decoration:line-through;color:var(--sub)}.time{font-variant-numeric:tabular-nums;font-size:13px;color:var(--sub);padding:4px}.tag{color:var(--c);width:23px;padding:4px 0}.done .tag{opacity:.67}.fresh .time{color:var(--green)}.fresh .check{animation:pop .36s ease-out}.fresh .check:after{content:"✦";color:#ed9521;position:absolute;right:-7px;top:-10px;animation:shine .8s both}
+@keyframes pop{40%{transform:scale(1.23);box-shadow:0 0 0 5px #0873651f}}@keyframes shine{to{opacity:0;transform:translateY(-9px)}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#add{height:35px;color:var(--sub);font-size:14px;padding:0 5px}hr{border:0;border-top:1px solid #0002;margin:13px 0 14px}textarea{width:100%;resize:vertical;outline:none;line-height:1.55;display:block;height:58px;margin:9px 0 14px}footer{font-size:12px}#state{color:var(--green)}.pop,dialog{background:white;border:1px solid #0001;border-radius:16px;box-shadow:0 10px 35px #0002;color:#20272e;padding:8px}.pop{position:absolute;z-index:3;right:17px;top:53px;min-width:168px}.pop button{display:block;width:100%;text-align:left;padding:9px;font-size:14px}dialog{width:min(345px,90vw);padding:19px}dialog::backdrop{background:#17203033}dialog button{padding:7px 10px}dialog input{padding:12px}dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto;line-height:1.65}#badge{text-align:center;color:#fff;font-size:12px;margin-top:15px;text-shadow:0 1px 3px #0005}#restore{background:white;padding:15px 22px;border-radius:20px}.small .day{height:68px}.small .day svg{display:none}.small .task{min-height:30px}
+@media(max-width:440px){main{padding:17px 13px}#days{gap:3px}.day{border-radius:11px}.task{gap:6px}}
+</style>
+<svg style="display:none"><defs>
+<symbol id="pulse" viewBox="0 0 24 24"><path stroke-width="2.5" d="M1 12h5l3-10 5 20 3-14 2 4h4"/></symbol>
+<symbol id="Core" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
+<symbol id="Sup" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 2C4 8 21 2 21 18 16 11 9 12 6 8c1 5 11 5 12 10C6 23 0 13 3 2Z"/><path d="M16 15l6 6"/></symbol>
+<symbol id="Rest" viewBox="0 0 24 24"><path fill="currentColor" d="M10 3a9 9 0 1 0 11 12A10 10 0 0 1 10 3Z"/><path d="M17 3v6m-3-3h6"/></symbol>
+<symbol id="blank" viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path stroke-width="3" d="M5 12l5 5 9-11"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6H6"/></symbol>
+<symbol id="dots" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path stroke-width="2.8" d="M8 12h.01m4 0h.01m4 0h.01"/></symbol>
+</defs></svg>
+<div><main id="card"><header class="row"><svg style="color:var(--orange);width:23px;height:23px"><use href="#pulse"/></svg><h1>Rhythm</h1><small class="push" id="week"></small><button id="more" aria-label="更多"><svg><use href="#dots"/></svg></button></header>
+<div class="pop" hidden id="menu"><button id="preview">打开本周周记 · 预览</button><button id="density">紧凑显示</button><button id="hide">收起桌面组件</button></div>
+<nav class="row"><h2 id="date"></h2><span class="muted" id="weekday"></span><button class="push" id="prev" aria-label="上周">‹</button><button id="today">今天</button><button id="next" aria-label="下周">›</button></nav>
+<div id="days"></div>
+<div class="row"><h3>计划</h3><span class="push" id="progress" aria-live="polite"></span><div id="meter"><div id="bar"></div></div></div>
+<div id="list"></div><button id="add">＋　添加任务</button><hr>
+<div class="row"><h3>笔记</h3><button id="expand" class="push muted" aria-label="展开笔记">⤢</button></div>
+<textarea id="note" placeholder="记录进展、想法或感受…" aria-label="当日笔记"></textarea>
+<footer class="row"><button id="journal">▤　Obsidian 周记 ↗</button><span class="push" id="state" aria-live="polite"></span></footer></main>
+<button id="restore" hidden>显示 Rhythm</button><div id="badge">交互样稿 · 数据仅在本页保留，不写入 Obsidian</div></div>
+<dialog id="dialog"><div class="row"><h3 id="heading"></h3><button id="close" class="push" aria-label="关闭">✕</button></div><div id="body"></div></dialog>
+<script>
+const $=id=>document.getElementById(id),icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>',pad=n=>String(n).padStart(2,'0'),wd='一二三四五六日',types=['Core','Sup','Rest']
+const day=n=>new Date(2026,11,14+n,12),idx=()=>((n%7)+7)%7,first=()=>n-idx(),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())
+let n=4,timer,db={}
+const data=(i=n)=>db[i]??={kind:'blank',tasks:[],note:''}
+;['Core','Core','Sup','Rest','Core','Sup','Rest'].forEach((v,i)=>data(i).kind=v)
+data().tasks=[['核对图 3 的实验数据','09:42','Core'],['整理组会反馈','11:26','Sup'],['完成论文第三节初稿','','Core'],['给导师发修改后的图表','','Sup']]
+data().note='第三节的逻辑比昨天清楚了。下午先把结果写完，措辞留到明天再改。'
+data(3).note='今天去散步，早点休息。'
+function stamp(){clearTimeout(timer);$('state').textContent='正在保存…';timer=setTimeout(()=>$('state').textContent='✓ 已保存到本页',700)}
+function jump(i){n=i;clearTimeout(timer);$('state').textContent='✓ 已保存到本页';render()}
+function action(el,label,fn){let b=document.createElement('button');b.textContent=label;b.onclick=fn;el.append(b);return b}
+function popup(title){$('body').replaceChildren();$('heading').textContent=title;$('dialog').showModal();return $('body')}
+function finish(){ $('dialog').close();render();stamp() }
+function category(){let el=popup('选择日类型');[...types,'blank'].forEach((k,i)=>{let b=action(el,['Core','Supportive','Rest','清除'][i],()=>{data().kind=k;finish()});b.className=k+' tag';b.style.cssText='width:auto;margin:14px 7px 0 0;padding:6px'})}
+function calendar(){
+ let date=day(n),thu=day(first()+3),y=thu.getFullYear(),w=1+Math.floor((Date.UTC(y,thu.getMonth(),thu.getDate())-Date.UTC(y,0,1))/604800000)
+ $('week').textContent=y+' · W'+pad(w);$('date').textContent=(date.getMonth()+1)+' 月 '+date.getDate()+' 日';$('weekday').textContent='周'+wd[idx()]
+ $('days').replaceChildren()
+ for(let i=0;i<7;i++){let j=first()+i,k=data(j).kind,b=action($('days'),'',()=>j==n?category():jump(j))
+ b.className='day '+k;b.setAttribute('aria-pressed',j===n);b.title=j===n?'修改日类型':'查看 '+iso(day(j))
+ b.innerHTML='<span>'+wd[i]+'</span><b>'+day(j).getDate()+'</b>'+icon(k)+(k==='blank'?'设置':k)}
+}
+function progress(){let a=data().tasks,total=a.length,c=a.filter(t=>t[1]).length
+ $('progress').textContent=total&&c===total?'全部完成！ '+c+' / '+total:'已完成 '+c+' / '+total
+ $('bar').style.width=(total?c/total*100:0)+'%'}
+function tasks(fresh=-1){
+ $('list').replaceChildren()
+ data().tasks.forEach((t,i)=>{
+ let row=document.createElement('div');row.className='task row'+(t[1]?' done':'')+(fresh===i?' fresh':'');$('list').append(row)
+ let check=action(row,'',()=>{let d=new Date();t[1]=t[1]?'':pad(d.getHours())+':'+pad(d.getMinutes());tasks(t[1]?i:-1);stamp();$('list').children[i].firstChild.focus({preventScroll:true})})
+ check.className='check';check.setAttribute('role','checkbox');check.setAttribute('aria-checked',!!t[1]);check.setAttribute('aria-label',t[0]||'任务');if(t[1])check.innerHTML=icon('check')
+ let input=document.createElement('input');input.value=t[0];input.placeholder='输入任务…';input.setAttribute('aria-label','任务 '+(i+1));row.append(input)
+ input.oninput=()=>{t[0]=input.value;check.setAttribute('aria-label',t[0]);stamp()}
+ input.onkeydown=e=>{if(e.isComposing)return;if(e.key==='Enter'&&input.value.trim())add();if(e.key==='Backspace'&&!input.value){e.preventDefault();data().tasks.splice(i,1);tasks();stamp()}}
+ if(t[1]){let time=action(row,'',()=>{let el=popup('完成时间'),v=document.createElement('input');v.type='time';v.value=t[1];el.append(v);action(el,'确定',()=>{if(v.value){t[1]=v.value;finish()}})})
+ time.className='time';time.innerHTML=icon('clock')+' '+t[1];time.title='修改完成时间'}
+ let tag=action(row,'',()=>{let el=popup('任务选项');for(let k of ['Core','Sup'])action(el,k==='Sup'?'Supportive':k,()=>{t[2]=k;finish()});action(el,'删除任务',()=>{data().tasks.splice(i,1);finish()}).style.color='#bd3e29'})
+ tag.className='tag '+t[2];tag.innerHTML=icon(t[2]);tag.title='更改任务分类或删除'
+ if(i===fresh)setTimeout(()=>row.classList.remove('fresh'),1000)
+ });progress()
+}
+function add(){data().tasks.push(['','',data().kind==='Sup'?'Sup':'Core']);tasks();$('list').lastChild.querySelector('input').focus();stamp()}
+function render(){calendar();tasks();$('note').value=data().note}
+$('add').onclick=add;$('note').oninput=()=>{data().note=$('note').value;stamp()}
+$('prev').onclick=()=>jump(n-7);$('next').onclick=()=>jump(n+7);$('today').onclick=()=>jump(4)
+$('expand').onclick=()=>{$('note').style.height=$('note').style.height?'':'180px';$('note').focus()}
+$('more').onclick=()=>{$('menu').hidden=!$('menu').hidden}
+document.addEventListener('click',e=>{if(!e.target.closest('#more'))$('menu').hidden=true})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('menu').hidden=true})
+$('density').onclick=()=>{$('density').textContent=$('card').classList.toggle('small')?'标准显示':'紧凑显示'}
+$('hide').onclick=()=>{$('card').hidden=true;$('restore').hidden=false}
+$('restore').onclick=()=>{$('card').hidden=false;$('restore').hidden=true}
+$('close').onclick=()=>$('dialog').close()
+$('journal').onclick=$('preview').onclick=()=>{let el=popup('本周周记 · 样稿'),p=document.createElement('pre');el.append(p);for(let i=first();i<first()+7;i++){let d=data(i);p.textContent+=iso(day(i))+'  '+(d.kind==='blank'?'':d.kind)+'\n'+d.tasks.map(t=>'- ['+(t[1]?'x':' ')+'] '+t[0]+' '+t[1]+'\n').join('')+d.note+'\n\n'}}
+jump(n)
+</script></html>
