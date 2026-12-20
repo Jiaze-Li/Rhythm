@@ -156,12 +156,17 @@ dialog h3{margin-bottom:16px}
 .solo .board{grid-template-columns:minmax(0,1fr);max-width:456px;margin:auto}
 .solo .title,.solo .line>div:first-child{display:none}
 .solo .line,.solo .tools{justify-content:center}
-.solo .line{margin:34px 0 22px}
+.solo .line{margin:26px 0 clamp(42px,calc(50vh - 270px),100px)}
 .solo .legend{max-width:456px;margin:24px auto;gap:10px 18px;font-size:12px}
 .solo .legend span{flex:1 0 180px;justify-content:center}
 .solo .tools{gap:7px}
 .solo .scenarios button{padding-inline:10px}
 .solo .tools>button{padding-inline:10px}
+body{overflow-x:clip}
+.finale{pointer-events:none;position:absolute;inset:0;z-index:8}
+.finale svg{position:absolute;width:92%;height:62px;left:4%;top:-31px;overflow:visible;filter:drop-shadow(0 0 4px #ffcb43)}
+.finale i{position:absolute;top:0;width:6px;height:13px;border-radius:2px;opacity:0}
+.finale .star{width:15px;height:15px;clip-path:polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%)}
 </style>
 <svg style="display:none"><defs>
 <symbol id="pulse" viewBox="0 0 24 24"><path stroke-width="2.5" d="M1 12h5l3-10 5 20 3-14 2 4h4"/></symbol>
@@ -262,11 +267,45 @@ function celebrate(section){
  finish(section.querySelector('.score'),[
   {transform:'scale(1)'},{transform:'scale(1.18)',color:'#ae5e00',offset:.38},{transform:'scale(1)'}
  ],crest,490)
- const track=section.querySelector('.track')
- const timer=setTimeout(()=>{
-  if(section.isConnected&&section.dataset.stage==='3')burst(track,32,112)
- },crest)
- section.stopBurst=()=>clearTimeout(timer)
+ const layer=document.createElement('div')
+ layer.className='finale'
+ layer.setAttribute('aria-hidden','true')
+ layer.innerHTML='<svg viewBox="0 0 400 62" preserveAspectRatio="none"><path pathLength="1" stroke="#f69e11" stroke-width="3.5" d="M0 31H128L146 31L157 21L169 40L182 31H191L200 3L211 57L221 22L230 31H400"/></svg>'
+ section.querySelector('.panel').append(layer)
+ const line=layer.querySelector('path')
+ line.style.opacity=0
+ finish(line,[
+  {strokeDasharray:'1 1',strokeDashoffset:1,opacity:1},
+  {strokeDasharray:'1 1',strokeDashoffset:0,opacity:1,offset:.6},
+  {strokeDasharray:'1 1',strokeDashoffset:0,opacity:0}
+ ],crest-120,680)
+ const colors=['#ffad16','#8761eb','#368dff','#ffc83c','#14b89c']
+ const span=Math.min(185,section.clientWidth*.43)
+ const room=section.getBoundingClientRect().top-document.querySelector('.tools').getBoundingClientRect().bottom
+ const peak=Math.max(30,Math.min(104,room))
+ for(const side of [-1,1]){
+  for(let i=0;i<18;i++){
+   const bit=document.createElement('i')
+   bit.style.left=side<0?'4%':'96%'
+   bit.style.background=colors[i%colors.length]
+   if(i%4===0)bit.className='star'
+   layer.append(bit)
+   const dx=side*span*(.42-Math.random()*1.55)
+   const height=peak*(.46+Math.random()*.54)
+   // Sample a parabolic arc with a slight flutter on the way down.
+   const frames=Array.from({length:15},(_,k)=>{
+    const t=k/14,x=dx*t+6*Math.sin(t*8),y=4*height*t*(t-1)+68*t*t
+    return {transform:'translate('+x+'px,'+y+'px) rotate('+side*(i*28+t*440)+'deg) scale('+(1-.45*t)+')',opacity:Math.min(1,6*t,3*(1-t))}
+   })
+   bit.animate(frames,{delay:crest+110+i*4,duration:670+Math.random()*220}).id='finish'
+  }
+ }
+ const chime=setTimeout(()=>{
+  if(section.isConnected&&!reduced.matches)play([1047,1568])
+ },crest+100)
+ const clean=setTimeout(()=>layer.remove(),crest+1120)
+ section.stopBurst=()=>{clearTimeout(chime);clearTimeout(clean);layer.remove()}
+
 }
 function feedback(key,row,section,groupDone,all){
  const disc=row.querySelector('.disc')
@@ -475,6 +514,7 @@ document.addEventListener('keydown',e=>{
  deleted.pop()()
 })
 function reset(){
+ board.querySelector('.B')?.stopBurst?.()
  deleted.length=0
  board.replaceChildren()
  if(compare)variant('A','双列小卡','翠绿弹跳 · 勾上时迸出一圈星点')

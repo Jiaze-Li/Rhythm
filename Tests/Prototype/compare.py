@@ -59,13 +59,17 @@ try {
     expect(Math.abs(row.querySelector('.check').getBoundingClientRect().top-positions[i])<1,'movement '+section.className)
     expect(row.scrollWidth<=row.clientWidth+1,'row overflow')
    })
+   if(section.classList.contains('B')&&!reduced.matches){
+    expect(section.querySelectorAll('.finale i').length===36,'confetti')
+    expect(getComputedStyle(find('.finale')).pointerEvents==='none','no blocked clicks')
+   }else expect(!find('.finale'),'no finale')
    find('.time').click()
    expect(picker.open,'dialog')
    picker.querySelector('input').value='08:20'
    picker.close('ok');picker.onclose()
    expect(find('.time').textContent==='08:20','time')
    find('.check').click()
-   expect(find('.time').hidden,'undo completion')
+   expect(find('.time').hidden && !find('.finale'),'undo completion')
    expect(!section.getAnimations({subtree:true}).some(a=>a.id==='finish'),'cancel closing wave')
    const name=find('.edit').textContent
    find('.type svg').dispatchEvent(new MouseEvent('click',{bubbles:true}))
