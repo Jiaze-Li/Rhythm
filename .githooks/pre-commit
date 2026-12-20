@@ -1,0 +1,7 @@
+#!/bin/bash
+# Check the staged tree even if the working tree contains other edits.
+set -euo pipefail
+tmp=$(mktemp -d)
+trap 'python3 -c "import shutil,sys; shutil.rmtree(sys.argv[1])" "$tmp"' EXIT
+git archive "$(git write-tree)" Sources Tests/Isolation scripts/check-desktop.sh | tar -xf - -C "$tmp"
+"$tmp/scripts/check-desktop.sh"

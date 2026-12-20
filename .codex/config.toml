@@ -1,0 +1,12 @@
+# Development sessions in this repository do not need desktop automation.
+[features]
+computer_use = false
+
+[mcp_servers.computer-use]
+enabled = false
+
+[plugins."unified-computer-use@openai-bundled"]
+enabled = false
+
+[plugins."computer-use@openai-bundled"]
+enabled = false

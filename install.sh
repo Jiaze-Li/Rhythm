@@ -1,12 +1,21 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
+scripts/check-desktop.sh
 swift build -c release -j 2
 bin=$(swift build -c release --show-bin-path)
+scripts/check-desktop.sh "$bin/Rhythm"
 app="${RHYTHM_INSTALL_DIR:-$HOME/Applications}/Rhythm.app"
+if [[ -L "$app" ]]; then exit 1; fi
 if [[ -e "$app" ]]; then
   [[ "$(defaults read "$app/Contents/Info.plist" CFBundleIdentifier)" == "local.rhythm.daily" ]] || exit 1
   if pgrep -x Rhythm >/dev/null; then echo '请先保存并退出 Rhythm'; exit 1; fi
+  backup="$HOME/Library/Application Support/Rhythm/AppBackups"
+  mkdir -p "$backup"
+  zip="$backup/Rhythm-$(date +%Y%m%d-%H%M%S)-$$.zip"
+  ditto -c -k --keepParent "$app" "$zip"
+  unzip -tq "$zip"
+  echo "$zip"
 fi
 mkdir -p "$app/Contents/MacOS"
 install -m 755 "$bin/Rhythm" "$app/Contents/MacOS/Rhythm"
@@ -26,4 +35,5 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 PLIST
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
+scripts/check-desktop.sh "$app/Contents/MacOS/Rhythm"
 echo "$app"
