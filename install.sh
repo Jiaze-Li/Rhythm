@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 swift build -c release -j 2
 bin=$(swift build -c release --show-bin-path)
-app="$HOME/Applications/Rhythm.app"
+app="${RHYTHM_INSTALL_DIR:-$HOME/Applications}/Rhythm.app"
 if [[ -e "$app" ]]; then
   [[ "$(defaults read "$app/Contents/Info.plist" CFBundleIdentifier)" == "local.rhythm.daily" ]] || exit 1
   if pgrep -x Rhythm >/dev/null; then echo '请先保存并退出 Rhythm'; exit 1; fi
@@ -17,8 +17,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>Rhythm</string>
 <key>CFBundleExecutable</key><string>Rhythm</string>
 <key>CFBundleIdentifier</key><string>local.rhythm.daily</string>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>0.1.1</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
 <key>NSDownloadsFolderUsageDescription</key><string>读取 PhD 的 01 Daily，在你保存时写入对应周记。</string>

@@ -1,4 +1,5 @@
 import AppKit
+import OSLog
 import SwiftUI
 
 @MainActor final class Diary: ObservableObject {
@@ -13,11 +14,9 @@ import SwiftUI
     var index: Int { (Week.calendar.component(.weekday,from:date)+5)%7 }
     var week: Week { Week(date) }
     var dirty: Bool { snapshot.map { $0.note.entries[index] != entry } ?? false }
-    init() {
-        let home = FileManager.default.homeDirectoryForCurrentUser
+    init(home: URL = FileManager.default.homeDirectoryForCurrentUser) {
         store = Store(root:home.appendingPathComponent("Downloads/PhD/01 Daily"),
                       backups:home.appendingPathComponent("Library/Application Support/Rhythm/Backups"))
-        read(Date())
     }
     func read(_ target: Date) {
         date = target
@@ -154,6 +153,7 @@ struct Panel: View {
 }
 
 @MainActor final class Delegate: NSObject, NSApplicationDelegate {
+    private let log = Logger(subsystem: "local.rhythm.daily", category: "panel")
     let item = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
     let popover = NSPopover()
     let diary = Diary()
@@ -174,19 +174,27 @@ struct Panel: View {
         button.action = #selector(toggle)
         popover.behavior = .transient
         popover.contentViewController = NSHostingController(rootView:Panel(diary:diary))
-        if CommandLine.arguments.contains("--show") { toggle() }
     }
     @objc func toggle() {
-        if popover.isShown { popover.performClose(nil); return }
+        if popover.isShown {
+            log.notice("Menu bar close")
+            popover.performClose(nil)
+            return
+        }
         guard let button = item.button else { return }
+        log.notice("Menu bar open")
         if !diary.dirty { diary.read(Date()) }
-        NSApp.activate(ignoringOtherApps:true)
         popover.show(relativeTo:button.bounds,of:button,preferredEdge:.minY)
-        popover.contentViewController?.view.window?.makeKey()
+    }
+    func applicationDidResignActive(_ notification: Notification) {
+        guard popover.isShown, !diary.confirm else { return }
+        log.notice("Closing on deactivation")
+        popover.performClose(nil)
     }
     func applicationShouldHandleReopen(_ sender: NSApplication,hasVisibleWindows flag: Bool) -> Bool {
-        if !popover.isShown { toggle() }
-        return true
+        log.notice("Ignored reopen")
+        // A reopen Apple event is not a click on the menu bar item.
+        return false
     }
 }
 
