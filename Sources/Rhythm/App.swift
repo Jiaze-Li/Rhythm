@@ -123,6 +123,7 @@ import SwiftUI
     let desktop = Desktop()
     func applicationDidFinishLaunching(_ notification: Notification) {
         let menu = NSMenu()
+        desktop.addAppMenu(to:menu)
         let edit = NSMenu(title:"编辑")
         menu.addItem(withTitle:"编辑",action:nil,keyEquivalent:"").submenu = edit
         edit.addItem(withTitle:"撤销",action:Selector(("undo:")),keyEquivalent:"z")
@@ -169,8 +170,8 @@ import SwiftUI
         popover.performClose(nil)
     }
     func applicationShouldHandleReopen(_ sender: NSApplication,hasVisibleWindows flag: Bool) -> Bool {
-        log.notice("Ignored reopen")
-        // A reopen Apple event is not a click on the menu bar item.
+        // Keep the transient panel closed and preserve the selected date and draft.
+        desktop.restoreIfNeeded()
         return false
     }
 }
@@ -180,7 +181,7 @@ import SwiftUI
         let app = NSApplication.shared
         let delegate = Delegate()
         app.delegate = delegate
-        app.setActivationPolicy(.accessory)
+        app.setActivationPolicy(.regular)
         withExtendedLifetime(delegate) { app.run() }
     }
 }

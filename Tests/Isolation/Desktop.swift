@@ -61,6 +61,9 @@ final class NSHostingController {
 }
 struct Panel { let diary: Diary }
 final class Desktop {
+    var restores = 0
+    func addAppMenu(to menu: NSMenu) {}
+    func restoreIfNeeded() { restores += 1 }
     func start(_ diary: Diary) { diary.read(Date()) }
 }
 final class Diary {
@@ -85,7 +88,7 @@ final class Diary {
         let handled = delegate.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false)
         let forcedKeys = panel.contentViewController?.forcedKeys ?? 0
         print("launch=\(launchShows) reopen=\(panel.shows - launchShows) activate=\(NSApp.activations) makeKey=\(forcedKeys) allowDefault=\(handled)")
-        guard panel.shows == 0, NSApp.activations == 0, forcedKeys == 0, !handled else { exit(1) }
+        guard delegate.desktop.restores == 1, panel.shows == 0, NSApp.activations == 0, forcedKeys == 0, !handled else { exit(1) }
         guard let button = delegate.item.button, let action = button.action,
               let target = button.target, target.responds(to: action) else { exit(2) }
         target.perform(action)

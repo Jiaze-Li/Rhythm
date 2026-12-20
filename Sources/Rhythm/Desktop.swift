@@ -36,6 +36,24 @@ import WebKit
     func windowDidDeminiaturize(_ notification: Notification) { if requestedHeight>0 { fit(requestedHeight) } }
     func windowDidExitFullScreen(_ notification: Notification) { if requestedHeight>0 { fit(requestedHeight) } }
 
+    func addAppMenu(to menu: NSMenu) {
+        let app = NSMenu(title:"Rhythm")
+        menu.addItem(withTitle:"Rhythm",action:nil,keyEquivalent:"").submenu = app
+        app.addItem(withTitle:"关于 Rhythm",action:#selector(NSApplication.orderFrontStandardAboutPanel(_:)),keyEquivalent:"")
+        app.addItem(.separator())
+        app.addItem(withTitle:"关闭窗口",action:#selector(NSWindow.performClose(_:)),keyEquivalent:"w")
+        app.addItem(withTitle:"最小化",action:#selector(NSWindow.performMiniaturize(_:)),keyEquivalent:"m")
+        app.addItem(withTitle:"隐藏 Rhythm",action:#selector(NSApplication.hide(_:)),keyEquivalent:"h")
+        app.addItem(.separator())
+        app.addItem(withTitle:"退出 Rhythm",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+    }
+
+    func restoreIfNeeded() {
+        guard let w = window else { return }
+        if w.isMiniaturized { w.deminiaturize(nil) }
+        else if !w.isVisible { w.orderFront(nil) }
+    }
+
     func start(_ diary: Diary) {
         diary.read(Date())
         let height = min(545, (NSScreen.main?.visibleFrame.height ?? 800) - 52)
