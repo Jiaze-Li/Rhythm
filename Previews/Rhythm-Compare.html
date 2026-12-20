@@ -19,7 +19,7 @@ header,.line,.actions,.tools,.status,.type,.meta,.group-head,.legend{display:fle
 header{gap:12px;font-size:21px;font-weight:730;letter-spacing:-.6px}
 header svg{color:#d74e22;width:29px;height:29px;stroke-width:2.6}
 header span{font-size:13px;font-weight:500;letter-spacing:0;border-left:1px solid #c4cbc7;padding-left:14px;color:var(--muted)}
-header small{margin-left:auto;font-size:12px;font-weight:450;color:#606d6b;letter-spacing:0}
+header small{margin-left:auto;font-size:12px;font-weight:500;color:#606d6b;letter-spacing:0}
 .line{margin:34px 0 29px;justify-content:space-between;gap:18px;flex-wrap:wrap}
 h1{font-size:clamp(24px,2.2vw,34px);letter-spacing:-1px}
 .line p{font-size:14px;color:#596662;margin-top:9px;line-height:1.6}
@@ -59,7 +59,7 @@ h2{font-size:18px;letter-spacing:-.3px}
 .done .disc svg{opacity:1}
 .task textarea{display:block;resize:none;min-width:0;width:100%;font-size:14px;line-height:20px;padding:0;overflow:auto;scrollbar-width:thin;outline:none;font-weight:500;overflow-wrap:anywhere}
 .task textarea:focus{box-shadow:0 1px var(--hit)}
-.done textarea:not(:focus){color:var(--ink);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--hit) 55%,transparent);font-weight:450}
+.done textarea:not(:focus){color:var(--ink);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--hit) 55%,transparent);font-weight:500}
 .type{border-radius:10px;font:600 12px ui-rounded,system-ui;width:72px;height:34px;color:var(--core);background:#fff0e5}
 .type svg{width:15px;height:15px}
 .type.Sup{color:var(--sup);background:#e3f5ee}
@@ -118,7 +118,7 @@ dialog h3{margin-bottom:16px}
  .task textarea{font-size:13px}.B .type{width:65px}
  .B .meta{gap:0}.B .task{gap:2px}
 }
-@container(max-width:336px){.A .list{grid-template-columns:1fr}.B .meta{flex-direction:column;gap:0}.time svg{display:none}}
+@container(max-width:336px){.A .list{grid-template-columns:1fr}.B .meta{gap:0}.B .type{width:54px}.B .type svg{display:none}.time svg{display:none}}
 @media(max-width:1090px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}.wrap{max-width:980px}}
 @media(max-width:740px){.board{grid-template-columns:1fr}.wrap{max-width:525px}.line{margin:22px 0}.tools{gap:6px}.tools>button{padding:0 9px}.scenarios button{padding:0 9px}.title{margin-bottom:11px}header small{display:none}.desc{margin:10px 3px 16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
