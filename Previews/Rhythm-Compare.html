@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rhythm · 计划卡片对比</title>
+<style>
+*{box-sizing:border-box}
+:root{font:15px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#212b30;--muted:#657173;--core:#b84918;--sup:#067461}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 3% 20%,#ffe9d58c,transparent 46%),radial-gradient(ellipse at 92% 72%,#d8e4f5,transparent 54%),#edf2ee;background-attachment:fixed}
+button,input,textarea{border:0;color:inherit;font:inherit;background:none;padding:0}
+button{cursor:pointer;touch-action:manipulation;transition:background .16s,transform .13s;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+button:active{transform:scale(.95)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #198974;outline-offset:1px}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+.wrap{max-width:1520px;margin:auto;padding:clamp(20px,3.5vw,58px) clamp(15px,3vw,48px)}
+header,.line,.actions,.tools,.status,.type,.meta,.group-head,.legend{display:flex;align-items:center}
+header{gap:12px;font-size:21px;font-weight:730;letter-spacing:-.6px}
+header svg{color:#d74e22;width:29px;height:29px;stroke-width:2.6}
+header span{font-size:13px;font-weight:500;letter-spacing:0;border-left:1px solid #c4cbc7;padding-left:14px;color:var(--muted)}
+header small{margin-left:auto;font-size:12px;font-weight:450;color:#606d6b;letter-spacing:0}
+.line{margin:34px 0 29px;justify-content:space-between;gap:18px;flex-wrap:wrap}
+h1{font-size:clamp(24px,2.2vw,34px);letter-spacing:-1px}
+.line p{font-size:14px;color:#596662;margin-top:9px;line-height:1.6}
+.tools{gap:9px;flex-wrap:wrap}
+.tools button,.scenarios{border-radius:13px}
+.tools>button,.scenarios{background:#ffffff9c;border:1px solid #23393315}
+.tools>button{height:39px;padding:0 13px;font-size:13px}
+.tools>button:hover{background:white}
+.scenarios{display:flex;padding:3px;gap:2px}
+.scenarios button{font-size:13px;font-weight:500;padding:0 13px;height:31px;border-radius:10px;color:#53605c}
+.scenarios button[aria-pressed=true]{background:#273935;color:white}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,1.6vw,26px);align-items:start}
+.variant{min-width:0;container-type:inline-size;--hit:#087b63;--soft:#e0f5eb;--ink:#17634f;--spark:#ffb544}
+.B{--hit:#236ac7;--soft:#e3efff;--ink:#215993;--spark:#75cbff}
+.C{--hit:#7549c6;--soft:#eee6ff;--ink:#64469a;--spark:#ff9761}
+.title{display:grid;grid-template-columns:auto 1fr;column-gap:12px;row-gap:4px;margin:0 4px 15px;align-items:center}
+.letter{grid-row:span 2;width:41px;height:41px;border-radius:14px;background:var(--hit);color:white;display:grid;place-items:center;font:700 19px ui-rounded,system-ui}
+h2{font-size:18px;letter-spacing:-.3px}
+.title p{font-size:13px;color:#586464}
+.panel{position:relative;background:#fefefbeF;border-radius:25px;padding:clamp(14px,4.6cqw,23px);box-shadow:0 16px 38px -16px #23393324,0 2px 4px #293c3210;border:1px solid #fff}
+.status{gap:10px;margin-bottom:16px}
+.status h3{font-size:18px;letter-spacing:-.5px}
+.score{margin-left:auto;color:var(--hit);font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
+.track{height:6px;width:20%;background:#172f2312;border-radius:8px;position:relative}
+.fill{position:absolute;inset:0 auto 0 0;border-radius:8px;background:var(--hit);transition:width .4s cubic-bezier(.16,1,.3,1)}
+.list{display:grid;gap:9px}
+.A .list{grid-template-columns:repeat(2,minmax(0,1fr))}
+.task{position:relative;display:grid;min-width:0;align-items:center;isolation:isolate;color:#19282c;border-radius:15px;background:white;border:1px solid #2834311c;box-shadow:0 2px 4px #18342906;transition:background .25s,border-color .25s}
+.task:hover{border-color:#445c533d}
+.task.done{background:var(--soft);border-color:color-mix(in srgb,var(--hit) 20%,white)}
+.check{width:40px;height:40px;border-radius:50%;position:relative;flex:none;overflow:visible;z-index:2;justify-self:center}
+.disc{border:1.7px solid #a2b1af;width:23px;height:23px;display:grid;place-items:center;border-radius:50%;color:white;transition:transform .15s,background .18s}
+.check:hover .disc{transform:scale(1.1);border-color:var(--hit);background:color-mix(in srgb,var(--hit) 10%,white)}
+.check:active .disc{transform:scale(.82)}
+.done .disc,.done .check:hover .disc{background:var(--hit);border-color:transparent}
+.disc svg{stroke-width:3;opacity:0}
+.done .disc svg{opacity:1}
+.task textarea{display:block;resize:none;min-width:0;width:100%;font-size:14px;line-height:20px;padding:0;overflow:auto;scrollbar-width:thin;outline:none;font-weight:500;overflow-wrap:anywhere}
+.task textarea:focus{box-shadow:0 1px var(--hit)}
+.done textarea:not(:focus){color:var(--ink);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--hit) 55%,transparent);font-weight:450}
+.type{border-radius:10px;font:600 12px ui-rounded,system-ui;width:72px;height:34px;color:var(--core);background:#fff0e5}
+.type svg{width:15px;height:15px}
+.type.Sup{color:var(--sup);background:#e3f5ee}
+.type:hover{box-shadow:inset 0 0 0 1px currentColor}
+.time{font:550 12px ui-rounded,system-ui;font-variant-numeric:tabular-nums;color:var(--ink);height:32px;padding:0 5px;border-radius:8px;white-space:nowrap}
+.time svg{width:13px;height:13px}
+.time:hover{background:#fff9}
+.remove{position:absolute;right:1px;top:50%;width:27px;height:30px;margin-top:-15px;border-radius:10px;opacity:0;color:#71817d;transition:opacity .14s}
+.remove svg{width:15px}
+.task:hover .remove,.task:focus-within .remove{opacity:1}
+.remove:hover{background:#ffe5e0;color:#b53625}
+@media(hover:none){.remove{opacity:1}}
+.A .task{grid-template-columns:36px minmax(0,1fr);grid-template-rows:auto 32px;gap:0;padding:1px 4px 6px 2px}
+.A textarea{padding-right:20px;margin:7px 0}
+.A .meta{grid-column:1/-1;justify-content:space-between;padding:0 2px 0 6px}
+.A .remove{top:5px;margin:0}
+.A .type{height:31px;min-width:62px}
+.B .task,.C .task{grid-template-columns:40px minmax(0,1fr) auto;gap:5px;padding:5px 28px 5px 2px}
+.B .meta,.C .meta{gap:5px;flex-direction:row-reverse}
+.B .disc{border-radius:8px}
+.B .task{border-radius:14px}.B .task.done{background:var(--soft)}
+.B .type{height:36px}
+.C .list{gap:12px}
+.group{border-radius:16px;background:white;border:1px solid #18261a1a}
+.group-head{padding:8px 12px;gap:6px;color:var(--core);font:650 13px ui-rounded,system-ui;background:#fff2e7;border-radius:15px 15px 0 0}
+.group-head.Sup{color:var(--sup);background:#e5f5ef}
+.group-head svg{width:16px}
+.group-head span{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums}
+.C .task{border:0;box-shadow:none;background:transparent;border-radius:0;padding-block:1px}
+.C .task+.task{border-top:1px solid #1733290f}
+.C .task:last-child{border-radius:0 0 15px 15px}
+.C .task.done{background:color-mix(in srgb,var(--soft) 43%,white)}
+.C .type{background:none;width:38px;height:36px;gap:2px}.C .type:hover{background:#eee;box-shadow:none}
+.C .type svg:last-child{width:12px;color:#728080}
+.composer{display:flex;align-items:center;margin-top:12px;height:38px;padding-left:4px;border-radius:11px;color:var(--muted)}
+.composer:focus-within{background:white;box-shadow:0 0 0 1px var(--hit)}
+.composer button{width:33px;height:35px;font-size:20px}
+.composer input{flex:1;min-width:0;outline:none;font-size:14px}
+.composer input:placeholder-shown+button{visibility:hidden}
+.undo{display:flex;align-items:center;justify-content:space-between;margin-top:6px;padding:0 13px;height:42px;background:#203831;color:white;border-radius:12px;z-index:5;font-size:13px}
+.undo button{color:#c4ffe7;height:100%;font-weight:600}
+.desc{margin:16px 6px;line-height:1.65;font-size:13px;color:#53625f}
+.legend{justify-content:center;flex-wrap:wrap;font-size:13px;gap:8px 24px;color:#53605e;margin:19px 0 0}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend svg{width:16px;height:16px}
+dialog{color:#25312e;border:0;box-shadow:0 16px 45px #0002;border-radius:18px;padding:22px}
+dialog::backdrop{background:#14272133}
+dialog input{margin-right:20px;padding:8px;font-size:17px}
+dialog button{background:#234d40;color:white;padding:8px 15px;border-radius:10px}
+dialog h3{margin-bottom:16px}
+.wave{position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none}
+.particle{position:fixed;z-index:20;pointer-events:none;border-radius:5px}
+@container(max-width:395px){
+ .A .time svg,.B .time svg{display:none}
+ .A .type{width:64px}.A .task{grid-template-columns:33px minmax(0,1fr)}
+ .task textarea{font-size:13px}.B .type{width:65px}
+ .B .meta{gap:0}.B .task{gap:2px}
+}
+@container(max-width:336px){.A .list{grid-template-columns:1fr}.B .meta{flex-direction:column;gap:0}.time svg{display:none}}
+@media(max-width:1090px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}.wrap{max-width:980px}}
+@media(max-width:740px){.board{grid-template-columns:1fr}.wrap{max-width:525px}.line{margin:22px 0}.tools{gap:6px}.tools>button{padding:0 9px}.scenarios button{padding:0 9px}.title{margin-bottom:11px}header small{display:none}.desc{margin:10px 3px 16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<svg style="display:none"><defs>
+<symbol id="pulse" viewBox="0 0 24 24"><path stroke-width="2.5" d="M1 12h5l3-10 5 20 3-14 2 4h4"/></symbol>
+<symbol id="Core" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
+<symbol id="Sup" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 2C4 8 21 2 21 18 16 11 9 12 6 8c1 5 11 5 12 10C6 23 0 13 3 2Z"/><path d="M16 15l6 6"/></symbol>
+<symbol id="Rest" viewBox="0 0 24 24"><path fill="currentColor" d="M10 3a9 9 0 1 0 11 12A10 10 0 0 1 10 3Z"/><path d="M17 3v6m-3-3h6"/></symbol>
+<symbol id="blank" viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path stroke-width="3" d="M5 12l5 5 9-11"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6H6"/></symbol>
+<symbol id="dots" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path stroke-width="2.8" d="M8 12h.01m4 0h.01m4 0h.01"/></symbol>
+<symbol id="switch" viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="reset" viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8 8 0 1 1 1.5 6"/></symbol>
+<symbol id="audio" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></symbol>
+</defs></svg>
+<div class="wrap">
+<header><svg><use href="#pulse"/></svg>Rhythm <span>桌面组件</span><small>交互样稿 · 不写入 Obsidian</small></header>
+<div class="line"><div><h1>同一份计划，三种手感</h1><p>试着勾完每版剩下的两项。三版独立操作，切换示例会重置。</p></div>
+<div class="tools">
+<div class="scenarios" role="group" aria-label="任务示例"><button aria-pressed="true">日常 4 项</button><button aria-pressed="false">忙碌 8 项</button><button aria-pressed="false">长标题</button></div>
+<button id="audioBtn" aria-pressed="true"><svg><use href="#audio"/></svg>音效开</button>
+<button id="resetBtn"><svg><use href="#reset"/></svg>重置</button>
+</div></div>
+<div class="board"></div>
+<div class="legend"><span><svg><use href="#check"/></svg>点勾选框完成</span><span><svg><use href="#switch"/></svg>点分类切换 Core / Sup</span><span><svg><use href="#clock"/></svg>点时间修改</span><span><svg><use href="#cross"/></svg>移入任务即可删除</span></div>
+</div>
+<dialog id="picker"><form method="dialog"><h3>完成时间</h3><input aria-label="完成时间" type="time" required><button value="ok">确定</button> <button value="cancel" formnovalidate>取消</button></form></dialog>
+<script>
+const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
+const board=document.querySelector('.board'), picker=document.querySelector('#picker')
+const audioBtn=document.querySelector('#audioBtn'), scenarios=[...document.querySelectorAll('.scenarios button')]
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+let mode=0, sound=true, ctx
+function play(notes){
+ if(!sound || !window.AudioContext)return
+ try{
+  ctx??=new AudioContext()
+  if(ctx.state==='suspended')ctx.resume()
+  notes.forEach((freq,i)=>{
+   const osc=ctx.createOscillator(),gain=ctx.createGain(),start=ctx.currentTime+i*.068
+   osc.frequency.value=freq
+   gain.gain.setValueAtTime(0,start)
+   gain.gain.linearRampToValueAtTime(.072,start+.008)
+   gain.gain.exponentialRampToValueAtTime(.0001,start+.29)
+   osc.connect(gain).connect(ctx.destination)
+   osc.start(start);osc.stop(start+.3)
+  })
+ }catch{}
+}
+audioBtn.onclick=()=>{
+ sound=!sound
+ audioBtn.setAttribute('aria-pressed',sound)
+ audioBtn.innerHTML=icon(sound?'audio':'mute')+(sound?'音效开':'音效关')
+ play([660,880])
+}
+function motion(el,frames,duration,remove=false){
+ if(reduced.matches || !el.animate){if(remove)el.remove();return}
+ const anim=el.animate(frames,{duration,easing:'ease-out'})
+ if(remove)anim.onfinish=()=>el.remove()
+}
+function burst(target,n,r){
+ if(reduced.matches)return
+ const rect=target.getBoundingClientRect(),style=getComputedStyle(target)
+ const colors=[style.getPropertyValue('--hit'),style.getPropertyValue('--spark'),'#ffc648']
+ for(let j=0;j<n;j++){
+  const p=document.createElement('i'),a=2*Math.PI*j/n,d=r*(.65+Math.random()*.5)
+  p.className='particle'
+  Object.assign(p.style,{left:rect.left+rect.width/2-2+'px',top:rect.top+rect.height/2-3+'px',width:'4px',height:'7px',background:colors[j%3]})
+  document.body.append(p)
+  motion(p,[{transform:'scale(.6)',opacity:1},{opacity:1,offset:.45},
+   {transform:'translate('+Math.cos(a)*d+'px,'+Math.sin(a)*d+'px) rotate(245deg) scale(.5)',opacity:0}],420+r*2,true)
+ }
+}
+function feedback(key,row,section,groupDone,all){
+ const disc=row.querySelector('.disc')
+ if(!row.classList.contains('done')){
+  motion(disc,{transform:['scale(.75)','scale(1)']},150)
+  play([330]);return
+ }
+ motion(disc,{transform:(key==='A'?[.65,1.42,.92,1.09,1]:[.75,1.18,1]).map(x=>'scale('+x+')')},key==='A'?410:240)
+ motion(disc.querySelector('svg'),{strokeDasharray:['0 28','28 28']},230)
+ motion(row.querySelector('.time'),{opacity:[0,1],transform:['translateY(6px)','none']},270)
+ motion(section.querySelector('.score'),{transform:['scale(1)','scale(1.15)','scale(1)']},300)
+ if(key==='A'){
+  burst(disc,12,39)
+  motion(disc,{boxShadow:['0 0 0 0 #08bd8877','0 0 0 15px #08bd8800']},395)
+ }else if(key==='B'){
+  const wave=document.createElement('i')
+  wave.className='wave';wave.style.background='#409aff'
+  row.append(wave)
+  motion(wave,[{clipPath:'circle(0% at 22px 50%)',opacity:.52},{clipPath:'circle(145% at 22px 50%)',opacity:.28,offset:.66},{opacity:0,clipPath:'circle(145% at 22px 50%)'}],510,true)
+  motion(row,{transform:['translateX(0)','translateX(4px)','translateX(0)']},225)
+ }else{
+  motion(row,{backgroundColor:['#c8a9ff','#f8f4ff']},430)
+  burst(disc,7,28)
+  if(groupDone){
+   const head=row.parentNode.firstElementChild
+   motion(head,{backgroundColor:['#d1b9ff',getComputedStyle(head).backgroundColor]},650)
+   burst(head.querySelector('span'),16,52)
+  }
+ }
+ if(all)burst(section.querySelector('.track'),28,94)
+ play(all?[523,659,784,1047]:key==='A'?[660,988]:key==='B'?[784]:groupDone?[523,784,1047]:[523,659])
+}
+function sample(){
+ const rows=[['核对图 3 数据','09:42','Core'],['写完第三节初稿','','Core'],['整理组会反馈','11:26','Sup'],['发图表给导师','','Sup']]
+ if(mode===1)rows.push(['复查实验参数','','Core'],['补充两组对照','','Core'],['预约会议室','','Sup'],['归档参考文献','','Sup'])
+ if(mode===2){
+  rows[0][0]='对照实验记录，核对图 3 中的误差范围和样本数'
+  rows[1][0]='写完论文第三节初稿，解释两组实验结果的差异'
+  rows[3][0]='把更新后的图表发给导师，确认下次讨论时间'
+ }
+ return rows.map(([name,time,type])=>({name,time,type}))
+}
+function fit(field){
+ field.style.height='0px'
+ field.style.height=Math.min(100,Math.max(20,field.scrollHeight))+'px'
+}
+// Measure both states so a timestamp never pushes the next checkbox down.
+function sizeRow(row){
+ const time=row.querySelector('.time'),field=row.querySelector('textarea')
+ const hidden=time.hidden
+ if(hidden){
+  time.hidden=false
+  time.innerHTML=icon('clock')+'00:00'
+ }
+ fit(field)
+ time.hidden=hidden
+}
+function variant(key,title,subtitle){
+ let tasks=sample(),timer
+ const section=document.createElement('section')
+ section.className='variant '+key
+ section.innerHTML='<div class="title"><b class="letter">'+key+'</b><h2>'+title+'</h2><p>'+subtitle+'</p></div>'+
+ '<div class="panel"><div class="status"><h3>计划</h3><span class="score" aria-live="polite"></span><div class="track"><div class="fill"></div></div></div><div class="list"></div>'+
+ '<form class="composer"><button aria-label="添加任务">＋</button><input aria-label="新任务" placeholder="添加任务，按回车确认"><button aria-label="确认添加">↵</button></form>'+
+ '<div class="undo" hidden>已删除任务<button>撤销</button></div></div>'
+ board.append(section)
+ const find=s=>section.querySelector(s),list=find('.list'),undo=find('.undo'),draft=find('input')
+ function progress(){
+  const count=tasks.filter(t=>t.time).length,all=count>0&&count===tasks.length
+  find('.score').textContent=(all?'全部完成！':'已完成 ')+count+' / '+tasks.length
+  find('.fill').style.width=(100*count/(tasks.length||1))+'%'
+  for(const head of list.querySelectorAll('.group-head')){
+   const group=tasks.filter(t=>head.classList.contains(t.type))
+   head.querySelector('span').textContent=group.filter(t=>t.time).length+' / '+group.length
+  }
+  return all
+ }
+ function makeRow(t){
+  const row=document.createElement('div')
+  row.className='task'
+  row.innerHTML='<button class="check" role="checkbox"><span class="disc">'+icon('check')+'</span></button><textarea rows="1" aria-label="任务名称"></textarea>'+
+   '<div class="meta"><button class="type '+t.type+'">'+icon(t.type)+(key==='C'?icon('switch'):t.type)+'</button><button class="time" title="修改完成时间"></button></div><button class="remove" title="删除任务">'+icon('cross')+'</button>'
+  const [check,type,time,remove]=row.querySelectorAll('button'),field=row.querySelector('textarea')
+  function sync(){
+   row.classList.toggle('done',!!t.time)
+   check.setAttribute('aria-checked',!!t.time)
+   check.setAttribute('aria-label',t.name)
+   time.hidden=!t.time
+   time.innerHTML=icon('clock')+t.time
+   if(row.isConnected)sizeRow(row)
+  }
+  field.value=t.name
+  field.oninput=()=>fit(field)
+  field.onblur=()=>{t.name=field.value.trim()||t.name;field.value=t.name;sync()}
+  field.onkeydown=e=>{
+   if(e.isComposing)return
+   if(e.key==='Escape')field.value=t.name
+   if(['Escape','Enter'].includes(e.key)){e.preventDefault();field.blur()}
+  }
+  check.onclick=()=>{
+   t.time=t.time?'':new Date().toTimeString().slice(0,5)
+   sync()
+   feedback(key,row,section,tasks.every(x=>x.type!==t.type||x.time),progress())
+  }
+  time.onclick=()=>{
+   const input=picker.querySelector('input')
+   input.value=t.time;picker.returnValue=''
+   picker.onclose=()=>{if(picker.returnValue==='ok'&&input.value){t.time=input.value;sync()}}
+   picker.showModal()
+  }
+  const other=t.type==='Core'?'Sup':'Core'
+  type.title=t.type+' → '+other
+  type.setAttribute('aria-label',type.title)
+  type.onclick=()=>{
+   t.type=other
+   tasks.push(...tasks.splice(tasks.indexOf(t),1))
+   draw()
+   motion(t.row,{boxShadow:['0 0 0 2px #e5aa55','0 0 0 0 transparent']},550)
+  }
+  remove.onclick=()=>{
+   const index=tasks.indexOf(t)
+   tasks.splice(index,1);draw()
+   clearTimeout(timer);undo.hidden=false
+   undo.querySelector('button').onclick=()=>{tasks.splice(index,0,t);undo.hidden=true;draw()}
+   timer=setTimeout(()=>undo.hidden=true,4500)
+  }
+  sync()
+  return row
+ }
+ function draw(){
+  list.replaceChildren()
+  for(const category of ['Core','Sup']){
+   const group=tasks.filter(t=>t.type===category)
+   if(!group.length)continue
+   let parent=list
+   if(key==='C'){
+    parent=document.createElement('div');parent.className='group'
+    parent.innerHTML='<div class="group-head '+category+'">'+icon(category)+category+'<span></span></div>'
+    list.append(parent)
+   }
+   for(const task of group)parent.append(task.row=makeRow(task))
+  }
+  list.querySelectorAll('.task').forEach(sizeRow)
+  progress()
+ }
+ find('form').onsubmit=e=>{
+  e.preventDefault()
+  if(draft.value.trim()){
+   const t={name:draft.value.trim(),type:'Core',time:''}
+   tasks.push(t);draft.value='';draw()
+   motion(t.row,{opacity:[.4,1],transform:['scale(.95)','none']},220)
+  }
+  draft.focus()
+ }
+ draft.onblur=()=>{if(!draft.value.trim())draft.value=''}
+ draft.onkeydown=e=>{if(e.key==='Escape'){draft.value='';draft.blur()}}
+ draw()
+}
+function reset(){
+ board.replaceChildren()
+ variant('A','双列小卡','翠绿弹跳 · 勾上时迸出一圈星点')
+ variant('B','单行卡片','蓝色波纹 · 从勾选框铺满整张卡')
+ variant('C','分类合并','紫色点亮 · 每完成一组再庆祝一次')
+ scenarios.forEach((btn,i)=>btn.setAttribute('aria-pressed',mode===i))
+}
+scenarios.forEach((btn,i)=>btn.onclick=()=>{mode=i;reset()})
+document.querySelector('#resetBtn').onclick=reset
+window.onresize=()=>board.querySelectorAll('.task').forEach(sizeRow)
+reset()
+</script>
+</html>
