@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rhythm · 计划卡片对比</title>
+<title>Rhythm · 今日计划</title>
 <style>
 *{box-sizing:border-box}
 :root{font:15px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#212b30;--muted:#657173;--core:#b84918;--sup:#067461}
@@ -149,6 +149,19 @@ dialog h3{margin-bottom:16px}
 .B .letter{background:#236ac7}
 .B .score,.B .letter{transition:color .2s}
 .B .disc{transition:transform .15s,background .18s}
+
+/* One line occupies the same 40px as the checkbox. Wrapped lines keep their margins. */
+.B .name{line-height:23px;padding-block:8.5px}
+.solo .wrap{max-width:590px}
+.solo .board{grid-template-columns:minmax(0,1fr);max-width:456px;margin:auto}
+.solo .title,.solo .line>div:first-child{display:none}
+.solo .line,.solo .tools{justify-content:center}
+.solo .line{margin:34px 0 22px}
+.solo .legend{max-width:456px;margin:24px auto;gap:10px 18px;font-size:12px}
+.solo .legend span{flex:1 0 180px;justify-content:center}
+.solo .tools{gap:7px}
+.solo .scenarios button{padding-inline:10px}
+.solo .tools>button{padding-inline:10px}
 </style>
 <svg style="display:none"><defs>
 <symbol id="pulse" viewBox="0 0 24 24"><path stroke-width="2.5" d="M1 12h5l3-10 5 20 3-14 2 4h4"/></symbol>
@@ -178,6 +191,8 @@ dialog h3{margin-bottom:16px}
 </div>
 <dialog id="picker"><form method="dialog"><h3>完成时间</h3><input aria-label="完成时间" type="time" required><button value="ok">确定</button> <button value="cancel" formnovalidate>取消</button></form></dialog>
 <script>
+const compare=location.hash==='#compare'
+document.body.classList.toggle('solo',!compare)
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
 const board=document.querySelector('.board'), picker=document.querySelector('#picker')
 const audioBtn=document.querySelector('#audioBtn'), scenarios=[...document.querySelectorAll('.scenarios button')]
@@ -223,6 +238,36 @@ function burst(target,n,r){
    {transform:'translate('+Math.cos(a)*d+'px,'+Math.sin(a)*d+'px) rotate(245deg) scale(.5)',opacity:0}],420+r*2,true)
  }
 }
+function celebrate(section){
+ const rows=[...section.querySelectorAll('.task')].reverse()
+ const finish=(el,frames,delay,duration)=>{
+  el.animate(frames,{delay,duration,easing:'ease-out'}).id='finish'
+ }
+ // A rising gold wave ends at the progress indicator. Keep all hit targets still.
+ const gap=Math.min(90,500/rows.length)
+ rows.forEach((item,i)=>{
+  const delay=220+i*gap
+  finish(item.querySelector('.disc'),[
+   {transform:'scale(1)'},{transform:'scale(1.42) rotate(-9deg)',background:'#ef9a0b',boxShadow:'0 0 0 7px #ffca4755',offset:.32},
+   {transform:'scale(.92)',background:'#ffaf1d',offset:.7},{transform:'scale(1)'}
+  ],delay,420)
+  finish(item,[{backgroundColor:'#e3efff'},{backgroundColor:'#fff0bf',borderColor:'#ffbf42',offset:.36},{backgroundColor:'#e3efff'}],delay,540)
+ })
+ const crest=220+rows.length*gap
+ finish(section.querySelector('.panel'),[
+  {boxShadow:'0 0 0 0 #ffbd2600'},
+  {boxShadow:'0 0 0 3px #ffda79,0 0 45px 10px #ffb42d66',offset:.42},
+  {boxShadow:'0 0 0 14px #ffbb2700,0 0 60px 14px #ffb42d00'}
+ ],120,crest+460)
+ finish(section.querySelector('.score'),[
+  {transform:'scale(1)'},{transform:'scale(1.18)',color:'#ae5e00',offset:.38},{transform:'scale(1)'}
+ ],crest,490)
+ const track=section.querySelector('.track')
+ const timer=setTimeout(()=>{
+  if(section.isConnected&&section.dataset.stage==='3')burst(track,32,112)
+ },crest)
+ section.stopBurst=()=>clearTimeout(timer)
+}
 function feedback(key,row,section,groupDone,all){
  const disc=row.querySelector('.disc')
  const stage=Number(section.dataset.stage||0)
@@ -254,18 +299,11 @@ function feedback(key,row,section,groupDone,all){
    const beat=fill.lastElementChild
    beat.classList.add('beat')
    motion(beat,[{opacity:0,transform:'scale(.25)'},{opacity:1,offset:.45,transform:'scale('+(1+stage*.17)+')'},{opacity:0,transform:'translateY(-7px) scale(.8)'}],440+stage*80,true)
-   if(all){
-    const checks=[...section.querySelectorAll('.disc')].reverse()
-    checks.forEach((item,i)=>{
-     if(item!==disc)item.animate([
-      {transform:'scale(1)'},{transform:'scale(1.24)',background:'#f1a223',offset:.4},{transform:'scale(1)'}
-     ],{delay:100+i*Math.min(65,420/checks.length),duration:310,easing:'ease-out'}).id='finish'
-    })
-   }
+   if(all)celebrate(section)
   }
   if(stage>=1)motion(disc,{boxShadow:['0 0 0 0 #6670ff88','0 0 0 16px #6670ff00']},420)
   if(stage>=2)burst(disc,all?18:9,all?58:36)
-  if(all)motion(section.querySelector('.panel'),{boxShadow:['0 0 0 0 #ffb62700','0 0 0 4px #ffbf4577','0 0 0 10px #ffb62700']},710)
+
  }else{
   motion(row,{backgroundColor:['#c8a9ff','#f8f4ff']},430)
   burst(disc,7,28)
@@ -275,7 +313,7 @@ function feedback(key,row,section,groupDone,all){
    burst(head.querySelector('span'),16,52)
   }
  }
- if(all)burst(section.querySelector('.track'),28,94)
+ if(all&&key!=='B')burst(section.querySelector('.track'),28,94)
  play(all?[784,988,1175,1568]:key==='A'?[660,988]:key==='B'?[[523],[659,784],[784,988,1175]][stage]:groupDone?[523,784,1047]:[523,659])
 }
 function sample(){
@@ -308,6 +346,7 @@ function variant(key,title,subtitle){
   const count=tasks.filter(t=>t.time).length,all=count>0&&count===tasks.length
   if(key==='B'){
    section.dataset.stage=stageFor(count,tasks.length)
+   if(!all)section.stopBurst?.()
    if(!all)for(const anim of section.getAnimations({subtree:true}))if(anim.id==='finish')anim.cancel()
   }
   find('.score').textContent=(all?'全部完成！':'已完成 ')+count+' / '+tasks.length
@@ -438,9 +477,9 @@ document.addEventListener('keydown',e=>{
 function reset(){
  deleted.length=0
  board.replaceChildren()
- variant('A','双列小卡','翠绿弹跳 · 勾上时迸出一圈星点')
+ if(compare)variant('A','双列小卡','翠绿弹跳 · 勾上时迸出一圈星点')
  variant('B','单行卡片','渐强波纹 · 越接近完成，反馈越强')
- variant('C','分类合并','紫色点亮 · 每完成一组再庆祝一次')
+ if(compare)variant('C','分类合并','紫色点亮 · 每完成一组再庆祝一次')
  scenarios.forEach((btn,i)=>btn.setAttribute('aria-pressed',mode===i))
 }
 scenarios.forEach((btn,i)=>btn.onclick=()=>{mode=i;reset()})

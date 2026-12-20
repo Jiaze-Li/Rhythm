@@ -13,7 +13,7 @@ try {
  expect(!sound,'mute')
  for(const [index,button] of scenarios.entries()){
   button.click()
-  expect(board.children.length===3,'variants')
+  expect(board.children.length===(compare?3:1) && board.querySelector('.B'),'variants')
   expect(document.documentElement.scrollWidth<=innerWidth,'overflow')
   for(const section of board.children){
    const find=s=>section.querySelector(s), rows=()=>[...section.querySelectorAll('.task')]
@@ -38,6 +38,11 @@ try {
    expect(find('.done'),'empty timestamp')
    find('.check').click()
    expect(!find('.done'),'checkbox toggles once')
+   if(section.classList.contains('B') && index===2){
+    const style=getComputedStyle(find('.name'))
+    expect(parseFloat(style.paddingTop)>=8 && parseFloat(style.lineHeight)>=23,'wrapped spacing')
+    expect(find('.task').offsetHeight>=66,'long title')
+   }
    const positions=rows().map(r=>r.querySelector('.check').getBoundingClientRect().top)
    const widths=rows().map(r=>r.querySelector('.name').clientWidth)
    rows().forEach((r,j)=>{
@@ -48,6 +53,8 @@ try {
     }
    })
    expect(find('.score').textContent.includes('全部完成'),'completed')
+   if(section.classList.contains('B') && !reduced.matches)
+    expect(section.getAnimations({subtree:true}).filter(a=>a.id==='finish').length>=n*2,'closing wave')
    rows().forEach((row,i)=>{
     expect(Math.abs(row.querySelector('.check').getBoundingClientRect().top-positions[i])<1,'movement '+section.className)
     expect(row.scrollWidth<=row.clientWidth+1,'row overflow')
@@ -59,6 +66,7 @@ try {
    expect(find('.time').textContent==='08:20','time')
    find('.check').click()
    expect(find('.time').hidden,'undo completion')
+   expect(!section.getAnimations({subtree:true}).some(a=>a.id==='finish'),'cancel closing wave')
    const name=find('.edit').textContent
    find('.type svg').dispatchEvent(new MouseEvent('click',{bubbles:true}))
    expect(section.querySelectorAll('.done').length===n-1,'type only')
@@ -95,9 +103,10 @@ try {
 with tempfile.TemporaryDirectory() as folder:
     path = Path(folder)/'test.html'
     path.write_text(page.read_text().replace('</html>',test+'</html>'))
-    result = subprocess.run([chrome,'--headless','--disable-background-networking','--no-first-run',
-        '--disable-extensions','--user-data-dir='+folder+'/profile', '--window-size='+os.getenv('SIZE','1440,900'),'--dump-dom',path.as_uri()],
-        capture_output=True,text=True,timeout=18,check=True)
-    title = result.stdout.split('<title>')[1].split('</title>')[0]
-    print(title)
-    assert title=='TEST-PASS'
+    for suffix in ("", "#compare"):
+        result = subprocess.run([chrome,'--headless','--disable-background-networking','--no-first-run',
+            '--disable-extensions','--user-data-dir='+folder+'/profile', '--window-size='+os.getenv('SIZE','1440,900'),'--dump-dom',path.as_uri()+suffix],
+            capture_output=True,text=True,timeout=18,check=True)
+        title = result.stdout.split('<title>')[1].split('</title>')[0]
+        print(title)
+        assert title=='TEST-PASS'
