@@ -57,9 +57,12 @@ h2{font-size:18px;letter-spacing:-.3px}
 .done .disc,.done .check:hover .disc{background:var(--hit);border-color:transparent}
 .disc svg{stroke-width:3;opacity:0}
 .done .disc svg{opacity:1}
-.task textarea{display:block;resize:none;min-width:0;width:100%;font-size:14px;line-height:20px;padding:0;overflow:auto;scrollbar-width:thin;outline:none;font-weight:500;overflow-wrap:anywhere}
-.task textarea:focus{box-shadow:0 1px var(--hit)}
-.done textarea:not(:focus){color:var(--ink);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--hit) 55%,transparent);font-weight:500}
+.task{cursor:pointer}
+.name{min-width:0;font-size:14px;line-height:20px;font-weight:500;overflow-wrap:anywhere;white-space:pre-wrap}
+.edit{cursor:text;outline:none}
+.edit:focus{box-shadow:0 1px var(--hit)}
+.edit:empty{display:inline-block;min-width:1em;min-height:20px;vertical-align:top}
+.done .edit:not(:focus){color:var(--ink);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--hit) 55%,transparent);font-weight:500}
 .type{border-radius:10px;font:600 12px ui-rounded,system-ui;width:72px;height:34px;color:var(--core);background:#fff0e5}
 .type svg{width:15px;height:15px}
 .type.Sup{color:var(--sup);background:#e3f5ee}
@@ -73,7 +76,7 @@ h2{font-size:18px;letter-spacing:-.3px}
 .remove:hover{background:#ffe5e0;color:#b53625}
 @media(hover:none){.remove{opacity:1}}
 .A .task{grid-template-columns:36px minmax(0,1fr);grid-template-rows:auto 32px;gap:0;padding:1px 4px 6px 2px}
-.A textarea{padding-right:20px;margin:7px 0}
+.A .name{padding-right:20px;margin:7px 0}
 .A .meta{grid-column:1/-1;justify-content:space-between;padding:0 2px 0 6px}
 .A .remove{top:5px;margin:0}
 .A .type{height:31px;min-width:62px}
@@ -115,7 +118,7 @@ dialog h3{margin-bottom:16px}
 @container(max-width:395px){
  .A .time svg,.B .time svg{display:none}
  .A .type{width:64px}.A .task{grid-template-columns:33px minmax(0,1fr)}
- .task textarea{font-size:13px}.B .type{width:65px}
+ .task .name{font-size:13px}.B .type{width:65px}
  .B .meta{gap:0}.B .task{gap:2px}
 }
 @container(max-width:336px){.A .list{grid-template-columns:1fr}.B .meta{gap:0}.B .type{width:54px}.B .type svg{display:none}.time svg{display:none}}
@@ -166,7 +169,7 @@ dialog h3{margin-bottom:16px}
 <button id="resetBtn"><svg><use href="#reset"/></svg>重置</button>
 </div></div>
 <div class="board"></div>
-<div class="legend"><span><svg><use href="#check"/></svg>点勾选框完成</span><span><svg><use href="#switch"/></svg>点分类切换 Core / Sup</span><span><svg><use href="#clock"/></svg>点时间修改</span><span><svg><use href="#cross"/></svg>移入任务即可删除</span></div>
+<div class="legend"><span><svg><use href="#check"/></svg>点行内空白勾选，点标题编辑</span><span>添加时按 Tab 切换分类</span><span><svg><use href="#switch"/></svg>点分类切换 Core / Sup</span><span><svg><use href="#clock"/></svg>点时间修改</span><span><svg><use href="#cross"/></svg>移入后点 × 删除</span></div>
 </div>
 <dialog id="picker"><form method="dialog"><h3>完成时间</h3><input aria-label="完成时间" type="time" required><button value="ok">确定</button> <button value="cancel" formnovalidate>取消</button></form></dialog>
 <script>
@@ -263,13 +266,6 @@ function sample(){
  }
  return rows.map(([name,,type])=>({name,time:'',type}))
 }
-function fit(field){
- field.style.height='0px'
- field.style.height=Math.min(100,Math.max(20,field.scrollHeight))+'px'
-}
-function sizeRow(row){
- fit(row.querySelector('textarea'))
-}
 function stageFor(done,total){
  if(!total||!done)return 0
  if(done===total)return 3
@@ -282,7 +278,7 @@ function variant(key,title,subtitle){
  section.className='variant '+key
  section.innerHTML='<div class="title"><b class="letter">'+key+'</b><h2>'+title+'</h2><p>'+subtitle+'</p></div>'+
  '<div class="panel"><div class="status"><h3>计划</h3><span class="score" aria-live="polite"></span><div class="track"><div class="fill"></div></div></div><div class="list"></div>'+
- '<form class="composer"><button aria-label="添加任务">＋</button><input aria-label="新任务" placeholder="添加任务"><button aria-label="确认添加">↵</button><div class="kinds" role="group" aria-label="新任务分类"><button type="button" aria-pressed="true">Core</button><button type="button" class="Sup" aria-pressed="false">Sup</button></div></form>'+
+ '<form class="composer"><button aria-label="添加任务">＋</button><input aria-label="新任务" placeholder="添加任务" aria-keyshortcuts="Tab" title="Tab 切换分类，回车添加，Shift + Tab 返回"><button aria-label="确认添加">↵</button><div class="kinds" role="group" aria-label="新任务分类"><button type="button" aria-pressed="true">Core</button><button type="button" class="Sup" aria-pressed="false">Sup</button></div></form>'+
  '<div class="undo" hidden>已删除任务<button>撤销</button></div></div>'
  board.append(section)
  const find=s=>section.querySelector(s),list=find('.list'),undo=find('.undo'),draft=find('input')
@@ -300,23 +296,33 @@ function variant(key,title,subtitle){
  function makeRow(t){
   const row=document.createElement('div')
   row.className='task'
-  row.innerHTML='<button class="check" role="checkbox"><span class="disc">'+icon('check')+'</span></button><textarea rows="1" aria-label="任务名称"></textarea>'+
+  row.innerHTML='<button class="check" role="checkbox"><span class="disc">'+icon('check')+'</span></button><div class="name"><span class="edit" contenteditable="plaintext-only" role="textbox" aria-label="任务名称"></span></div>'+
    '<div class="meta"><button class="type '+t.type+'">'+icon(t.type)+(key==='C'?icon('switch'):t.type)+'</button><button class="time" title="修改完成时间"></button></div><button class="remove" title="删除任务">'+icon('cross')+'</button>'
-  const [check,type,time,remove]=row.querySelectorAll('button'),field=row.querySelector('textarea')
+  const [check,type,time,remove]=row.querySelectorAll('button'),field=row.querySelector('.edit')
   function sync(){
    row.classList.toggle('done',!!t.time)
    check.setAttribute('aria-checked',!!t.time)
    check.setAttribute('aria-label',t.name)
    time.hidden=!t.time
    time.innerHTML=icon('clock')+t.time
-   if(row.isConnected)sizeRow(row)
   }
-  field.value=t.name
-  field.oninput=()=>fit(field)
-  field.onblur=()=>{t.name=field.value.trim()||t.name;field.value=t.name;sync()}
+  field.textContent=t.name
+  // A drag from the title onto whitespace can dispatch a click on their ancestor.
+  let startedOnControl=false
+  row.onpointerdown=e=>{startedOnControl=!!e.target.closest('button,.edit')}
+  row.onclick=e=>{
+   const ignore=startedOnControl||e.target.closest('button,.edit')
+   startedOnControl=false
+   if(!ignore)check.click()
+  }
+  field.onblur=()=>{
+   t.name=field.textContent.trim()||t.name
+   field.textContent=t.name
+   check.setAttribute('aria-label',t.name)
+  }
   field.onkeydown=e=>{
    if(e.isComposing)return
-   if(e.key==='Escape')field.value=t.name
+   if(e.key==='Escape')field.textContent=t.name
    if(['Escape','Enter'].includes(e.key)){e.preventDefault();field.blur()}
   }
   check.onclick=()=>{
@@ -362,7 +368,6 @@ function variant(key,title,subtitle){
    }
    for(const task of group)parent.append(task.row=makeRow(task))
   }
-  list.querySelectorAll('.task').forEach(sizeRow)
   progress()
  }
  let draftType='Core'
@@ -382,7 +387,14 @@ function variant(key,title,subtitle){
   draft.focus()
  }
  draft.onblur=()=>{if(!draft.value.trim())draft.value=''}
- draft.onkeydown=e=>{if(e.key==='Escape'){draft.value='';draft.blur()}}
+ draft.onkeydown=e=>{
+  if(e.isComposing||e.keyCode===229)return
+  if(e.key==='Tab'&&!e.shiftKey&&!e.altKey&&!e.metaKey&&!e.ctrlKey){
+   e.preventDefault()
+   if(!e.repeat)options[draftType==='Core'?1:0].click()
+  }
+  if(e.key==='Escape'){draft.value='';draft.blur()}
+ }
  draw()
 }
 function reset(){
@@ -394,7 +406,6 @@ function reset(){
 }
 scenarios.forEach((btn,i)=>btn.onclick=()=>{mode=i;reset()})
 document.querySelector('#resetBtn').onclick=reset
-window.onresize=()=>board.querySelectorAll('.task').forEach(sizeRow)
 reset()
 </script>
 </html>
