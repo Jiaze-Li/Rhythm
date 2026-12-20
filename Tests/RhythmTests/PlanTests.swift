@@ -12,6 +12,52 @@ import WebKit
         return diary
     }
 
+    func testHiddenDesktopWindowAndLayerSwitch() async throws {
+        _ = NSApplication.shared
+        let diary = try fixture()
+        diary.onDesktop = true
+        let desktop = Desktop()
+        let card = desktop.makeCard(diary)
+        XCTAssertFalse(card.isVisible)
+        XCTAssertFalse(card.isKeyWindow)
+        XCTAssertTrue(card.canBecomeKey)
+        XCTAssertEqual(card.frame.width,356)
+        XCTAssertEqual(card.level.rawValue,Int(CGWindowLevelForKey(.desktopIconWindow))+1)
+        XCTAssertLessThan(card.level.rawValue,NSWindow.Level.normal.rawValue)
+        XCTAssertTrue(card.collectionBehavior.contains(.canJoinAllSpaces))
+        diary.onDesktop = false
+        desktop.applicationInactive()
+        XCTAssertEqual(card.level,.normal)
+        XCTAssertFalse(card.isVisible)
+        diary.onDesktop = true
+        desktop.applicationInactive()
+        XCTAssertEqual(card.level,Desktop.desktopLevel)
+        XCTAssertFalse(card.isVisible)
+    }
+
+    func testSubsequentAutosavesPreserveOtherDaysAndUndo() async throws {
+        let diary = try fixture()
+        let selected = diary.index, other = (selected+2)%7
+        diary.entry.actual = "原本的笔记"
+        diary.entry.type = "Core"
+        diary.entry.tasks = [PlanItem(name:"初稿",type:"Core")]
+        diary.setType("Rest",day:other)
+        let first = await diary.flush()
+        XCTAssertTrue(first,diary.error)
+        XCTAssertEqual(diary.index,selected)
+        diary.entry.actual += "\n补充"
+        let second = await diary.flush()
+        XCTAssertTrue(second,diary.error)
+        XCTAssertEqual(diary.snapshot?.note.entries[other].type,"Rest")
+        diary.setType("",day:other)
+        let third = await diary.flush()
+        XCTAssertTrue(third,diary.error)
+        diary.read(diary.date)
+        XCTAssertEqual(diary.weekTypes[other],"")
+        XCTAssertEqual(diary.entry.actual,"原本的笔记\n补充")
+        XCTAssertEqual(diary.entry.tasks.first?.name,"初稿")
+    }
+
     func testWindowFitsScreenAndPreservesTopEdge() async {
         let screen = NSRect(x:-1400,y:80,width:1400,height:840)
         let frame = NSRect(x:-820,y:380,width:456,height:500)
@@ -78,8 +124,19 @@ import WebKit
         XCTAssertNil(web.window)
         let count = try await web.evaluateJavaScript("document.querySelectorAll('.task').length")
         XCTAssertEqual(count as? Int,0)
+        let displaysBlank = try await web.evaluateJavaScript("document.querySelector('#note').value==='' && document.querySelectorAll('.day small').length===7")
+        XCTAssertEqual(displaysBlank as? Bool,true)
+        let other = (diary.index+1)%7
         _ = try await web.evaluateJavaScript("""
-        document.querySelector('.kinds .Sup').click()
+        document.querySelectorAll('.day')[\(other)].dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))
+        document.querySelector('#popup .Sup').click()
+        document.querySelector('#note').value='第一行\\n第二行'
+        document.querySelector('#note').dispatchEvent(new Event('input'))
+        true
+        """)
+
+        _ = try await web.evaluateJavaScript("""
+        document.querySelector('.composer input').dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',cancelable:true}))
         document.querySelector('.composer input').value='验证 <b>中文</b> 🍊'
         document.querySelector('.composer').requestSubmit()
         document.querySelector('.task .name').click()
@@ -95,6 +152,9 @@ import WebKit
         XCTAssertTrue(ok,diary.error)
         diary.read(diary.date)
         XCTAssertEqual(diary.entry.tasks,[task])
+        XCTAssertEqual(diary.entry.actual,"第一行\n第二行")
+        XCTAssertEqual(diary.entry.type,"")
+        XCTAssertEqual(diary.snapshot?.note.entries[other].type,"Supportive")
         _ = try await web.evaluateJavaScript("document.querySelector('.remove').click(); true")
         try await Task.sleep(for:.milliseconds(80))
         XCTAssertEqual(diary.entry.tasks,[task],"stale view must not write into another day")

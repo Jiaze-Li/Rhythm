@@ -14,24 +14,36 @@ func render(_ size: Int) throws -> Data {
     c.scaleBy(x:scale,y:scale)
     let tile = CGPath(roundedRect:CGRect(x:100,y:100,width:824,height:824),cornerWidth:190,cornerHeight:190,transform:nil)
     c.saveGState()
-    c.setShadow(offset:CGSize(width:0,height:-14*scale),blur:21*scale,color:color(0x51211e,0.28))
-    c.addPath(tile); c.setFillColor(color(0xdb3624)); c.fillPath()
+    c.setShadow(offset:CGSize(width:0,height:-14*scale),blur:21*scale,color:color(0x07332d,0.28))
+    c.addPath(tile); c.setFillColor(color(0x09594e)); c.fillPath()
     c.restoreGState()
     c.addPath(tile); c.clip()
     func gradient(_ colors:[CGColor],_ from:CGPoint,_ to:CGPoint){
         let g = CGGradient(colorsSpace:space,colors:colors as CFArray,locations:nil)!
         c.drawLinearGradient(g,start:from,end:to,options:[.drawsBeforeStartLocation,.drawsAfterEndLocation])
     }
-    gradient([color(0xff9f42),color(0xff5729),color(0xe12545)],CGPoint(x:340,y:935),CGPoint(x:660,y:100))
-    c.setLineWidth(9); c.addPath(tile); c.setStrokeColor(color(0xffffff,0.3)); c.strokePath()
+    gradient([color(0x15a599),color(0x08776e),color(0x00413f)],CGPoint(x:370,y:960),CGPoint(x:650,y:95))
+    c.setLineWidth(10)
+    c.addPath(tile)
+    c.setStrokeColor(color(0xffffff,0.24))
+    c.strokePath()
+
+    // One continuous line from a pulse to a checkmark.
     let path = CGMutablePath()
-    path.move(to:CGPoint(x:208,y:489))
-    for (x,y) in [(349,489),(421,738),(554,286),(636,580),(680,489),(816,489)] {
-        path.addLine(to:CGPoint(x:x,y:y))
-    }
-    c.setLineCap(.round); c.setLineJoin(.round); c.setLineWidth(size<=32 ? 82 : 71)
-    c.setShadow(offset:CGSize(width:0,height:-10*scale),blur:14*scale,color:color(0x9f1618,0.34))
-    c.addPath(path); c.setStrokeColor(color(0xfffdf9)); c.strokePath()
+    path.move(to:CGPoint(x:226,y:465))
+    path.addLine(to:CGPoint(x:326,y:465))
+    path.addLine(to:CGPoint(x:406,y:679))
+    path.addLine(to:CGPoint(x:527,y:333))
+    path.addLine(to:CGPoint(x:792,y:669))
+    c.setLineCap(.round)
+    c.setLineJoin(.round)
+    c.setLineWidth(size<=32 ? 96 : 84)
+    c.setShadow(offset:CGSize(width:0,height:-10*scale),blur:16*scale,color:color(0x003730,0.32))
+    c.addPath(path)
+    c.setStrokeColor(color(0xffffff))
+    c.strokePath()
+    c.setFillColor(color(0x9bf6c0))
+    c.fillEllipse(in:CGRect(x:734,y:611,width:116,height:116))
     return NSBitmapImageRep(cgImage:c.makeImage()!).representation(using:.png,properties:[:])!
 }
 for width in [16,32,128,256,512] {

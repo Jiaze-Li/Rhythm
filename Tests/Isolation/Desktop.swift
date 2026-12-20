@@ -62,6 +62,7 @@ final class NSHostingController {
 struct Panel { let diary: Diary }
 final class Desktop {
     var restores = 0
+    func applicationInactive() {}
     func addAppMenu(to menu: NSMenu) {}
     func restoreIfNeeded() { restores += 1 }
     func start(_ diary: Diary) { diary.read(Date()) }

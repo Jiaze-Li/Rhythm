@@ -126,7 +126,7 @@ struct Note {
         entries = previous
     }
 
-    func updating(_ i: Int, with entry: Entry) throws -> String {
+    func updating(_ i: Int, with entry: Entry, types: [String]? = nil) throws -> String {
         var l = lines
         let p = positions[i], old = entries[i]
         if old.actual != entry.actual {
@@ -139,13 +139,23 @@ struct Note {
         if old.tasks != entry.tasks {
             try plans[i].apply(entry.tasks,old:old.tasks,to:&l)
         }
-        if old.type != entry.type || old.focus != entry.focus || old.status != entry.status {
+        if let types, types.count != 7 { throw Problem("周类型数据不完整。") }
+        if old.type != entry.type || old.focus != entry.focus || old.status != entry.status ||
+            (types != nil && types != entries.map(\.type)) {
             var copy = table, r = rows
             var cells = r[p.row]["cells"] as! [String:Any]
             cells["type"] = entry.type
             cells["focus"] = entry.focus
             cells["status"] = entry.status
             r[p.row]["cells"] = cells
+            if let types {
+                for (day,type) in types.enumerated() where day != i && entries[day].type != type {
+                    let row = positions[day].row
+                    var other = r[row]["cells"] as! [String:Any]
+                    other["type"] = type
+                    r[row]["cells"] = other
+                }
+            }
             copy["rows"] = r
             l.replaceSubrange(block,with:[try json(copy)])
         }

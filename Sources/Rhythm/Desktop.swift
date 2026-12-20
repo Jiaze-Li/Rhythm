@@ -2,8 +2,15 @@ import AppKit
 import SwiftUI
 import WebKit
 
+final class CardWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+}
+
 @MainActor final class Desktop: NSObject, NSWindowDelegate {
     private var window: NSWindow?
+    private weak var diary: Diary?
+    static let desktopLevel = NSWindow.Level(rawValue:Int(CGWindowLevelForKey(.desktopIconWindow))+1)
     private var rollover: Timer?
     private var today = Date()
 
@@ -39,46 +46,68 @@ import WebKit
     func addAppMenu(to menu: NSMenu) {
         let app = NSMenu(title:"Rhythm")
         menu.addItem(withTitle:"Rhythm",action:nil,keyEquivalent:"").submenu = app
-        app.addItem(withTitle:"关于 Rhythm",action:#selector(NSApplication.orderFrontStandardAboutPanel(_:)),keyEquivalent:"")
-        app.addItem(.separator())
         app.addItem(withTitle:"关闭窗口",action:#selector(NSWindow.performClose(_:)),keyEquivalent:"w")
-        app.addItem(withTitle:"最小化",action:#selector(NSWindow.performMiniaturize(_:)),keyEquivalent:"m")
-        app.addItem(withTitle:"隐藏 Rhythm",action:#selector(NSApplication.hide(_:)),keyEquivalent:"h")
-        app.addItem(.separator())
         app.addItem(withTitle:"退出 Rhythm",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
     }
 
+    private func applyLayer() {
+        guard let w = window, let diary else { return }
+        w.level = diary.onDesktop ? Self.desktopLevel : .normal
+        w.collectionBehavior = diary.onDesktop ? [.canJoinAllSpaces,.stationary,.ignoresCycle] : [.moveToActiveSpace]
+    }
+    func windowDidResignKey(_ notification: Notification) { applyLayer() }
+    func applicationInactive() { applyLayer() }
+
     func restoreIfNeeded() {
-        guard let w = window else { return }
-        if w.isMiniaturized { w.deminiaturize(nil) }
-        else if !w.isVisible { w.orderFront(nil) }
+        guard let w = window, !w.isVisible else { return }
+        applyLayer()
+        w.orderFront(nil)
+    }
+
+    // Constructing a card and showing it are separate so tests never need to order a window.
+    func makeCard(_ diary: Diary) -> CardWindow {
+        self.diary = diary
+        let frame = NSRect(x:0,y:0,width:356,height:222)
+        let w = CardWindow(contentRect:frame,styleMask:[.borderless],backing:.buffered,defer:false)
+        window = w
+        w.isReleasedWhenClosed = false
+        w.title = "Rhythm"
+        w.isOpaque = false
+        w.backgroundColor = .clear
+        w.hasShadow = true
+        w.appearance = NSAppearance(named:.aqua)
+        w.contentMinSize = NSSize(width:356,height:210)
+        w.delegate = self
+        applyLayer()
+        diary.fitDesktop = { [weak self] in self?.fit($0) }
+        let host = NSHostingView(rootView:DesktopCard(diary:diary))
+        host.sizingOptions = []
+        host.wantsLayer = true
+        host.layer?.cornerRadius = 18
+        host.layer?.masksToBounds = true
+        w.contentView = host
+        w.setContentSize(frame.size)
+        return w
     }
 
     func start(_ diary: Diary) {
         diary.read(Date())
-        let height = min(545, (NSScreen.main?.visibleFrame.height ?? 800) - 52)
-        let frame = NSRect(x:0,y:0,width:456,height:height)
-        let w = NSWindow(contentRect:frame,styleMask:[.titled,.closable,.resizable,.miniaturizable],
-                         backing:.buffered,defer:false)
-        window = w
-        w.isReleasedWhenClosed = false
-        w.title = "Rhythm"
-        w.titleVisibility = .hidden
-        w.titlebarAppearsTransparent = true
-        w.backgroundColor = NSColor(white:0.98,alpha:1)
-        w.appearance = NSAppearance(named:.aqua)
-        w.contentMinSize = NSSize(width:390,height:430)
-        w.delegate = self
-        diary.fitDesktop = { [weak self] in self?.fit($0) }
-        let host = NSHostingView(rootView:Panel(diary:diary,desktop:true))
-        host.sizingOptions = []
-        w.contentView = host
-        w.setContentSize(frame.size)
+        let w = makeCard(diary)
         w.center()
-        w.setFrameAutosaveName("RhythmDesktop")
+        w.setFrameAutosaveName("RhythmCardPosition")
+        w.setContentSize(NSSize(width:356,height:w.frame.height))
         w.orderFront(nil)
         diary.showDesktop = { [weak self] in
-            self?.window?.deminiaturize(nil)
+            guard let w = self?.window else { return }
+            (NSApp.delegate as? Delegate)?.popover.performClose(nil)
+            w.level = .normal
+            w.orderFront(nil)
+        }
+        diary.toggleLayer = { [weak self, weak diary] in
+            guard let diary else { return }
+            diary.onDesktop.toggle()
+            UserDefaults.standard.set(diary.onDesktop,forKey:"onDesktop")
+            self?.applyLayer()
             self?.window?.orderFront(nil)
         }
         rollover = Timer.scheduledTimer(withTimeInterval:60,repeats:true) { [weak self,weak diary] _ in
@@ -118,8 +147,37 @@ struct TaskBoard: NSViewRepresentable {
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard message.frameInfo.isMainFrame, let diary, revision == diary.revision,
                   let body = message.body as? [String:Any] else { return }
-            if let height = body["height"] as? NSNumber {
-                let value = max(128,min(16000,CGFloat(height.doubleValue)))
+            if let action = body["action"] as? String {
+                switch action {
+                case "day":
+                    guard let date = body["date"] as? String else { return }
+                    let format = DateFormatter()
+                    format.locale = Locale(identifier:"en_US_POSIX")
+                    format.dateFormat = "yyyy-MM-dd"
+                    if let target = format.date(from:date) { diary.navigate(target) }
+                case "type":
+                    if let day = body["day"] as? Int, let type = body["type"] as? String {
+                        diary.setType(type == "Sup" ? "Supportive" : type,day:day)
+                    }
+                case "note":
+                    if let text = body["text"] as? String { diary.entry.actual = text }
+                case "draft":
+                    if let text = body["text"] as? String, let kind = body["kind"] as? String,
+                       ["Core","Sup"].contains(kind) {
+                        diary.drafts[diary.week.iso(diary.index)] = (text,kind)
+                    }
+                case "save": diary.save()
+                case "reload": diary.navigate(diary.date)
+                case "layer": diary.toggleLayer()
+                case "quit": diary.navigate(nil)
+                case "reveal":
+                    if let base = diary.snapshot, base.original != nil {
+                        NSWorkspace.shared.activateFileViewerSelecting([base.url])
+                    }
+                default: break
+                }
+            } else if let height = body["height"] as? NSNumber {
+                let value = max(210,min(16000,CGFloat(height.doubleValue)))
                 if diary.planHeight != value { diary.planHeight = value }
             } else if let sound = body["sound"] as? Bool {
                 UserDefaults.standard.set(!sound,forKey:"mute")
@@ -137,10 +195,19 @@ struct TaskBoard: NSViewRepresentable {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.userContentController.add(bridge,name:"rhythm")
-        let data = (try! JSONEncoder().encode(diary.entry.tasks)).base64EncodedString()
-        let sound = !UserDefaults.standard.bool(forKey:"mute")
+        let date = diary.week.iso(diary.index)
+        let draft = diary.drafts[date]
+        let info: [String:Any] = [
+            "date":date, "types":diary.weekTypes, "note":diary.entry.actual,
+            "focus":diary.entry.focus, "status":diary.entry.status,
+            "supported":diary.snapshot?.note.plans[diary.index].supported == true,
+            "draft":draft?.text ?? "", "kind":draft?.kind ?? "Core",
+            "sound":!UserDefaults.standard.bool(forKey:"mute"), "desktop":diary.onDesktop,
+            "tasks":try! JSONSerialization.jsonObject(with:JSONEncoder().encode(diary.entry.tasks))
+        ]
+        let data = try! JSONSerialization.data(withJSONObject:info).base64EncodedString()
         let script = """
-        window.rhythmInitial={tasks:JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('\(data)'),c=>c.charCodeAt(0)))),sound:\(sound)}
+        window.rhythmInitial=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('\(data)'),c=>c.charCodeAt(0))))
         """
         config.userContentController.addUserScript(WKUserScript(source:script,injectionTime:.atDocumentStart,forMainFrameOnly:true))
         let view = WKWebView(frame:.zero,configuration:config)
@@ -148,14 +215,20 @@ struct TaskBoard: NSViewRepresentable {
         view.loadHTMLString(html,baseURL:nil)
         return view
     }
-    func updateNSView(_ view: WKWebView,context: Context) {}
+    func updateNSView(_ view: WKWebView,context: Context) {
+        guard context.coordinator.revision == diary.revision else { return }
+        let status = diary.error.isEmpty ? (diary.needsSave ? "正在保存…" : "自动保存") : "未保存"
+        view.callAsyncJavaScript("window.rhythmStatus?.(state,problem,desktop)",
+            arguments:["state":status,"problem":diary.error,"desktop":diary.onDesktop],
+            in:nil,in:.page,completionHandler:nil)
+    }
     static func dismantleNSView(_ view: WKWebView,coordinator: Bridge) {
         view.configuration.userContentController.removeScriptMessageHandler(forName:"rhythm")
     }
     static let html: String? = {
         let url = Bundle.main.url(forResource:"Plan",withExtension:"html") ??
             URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent()
-                .deletingLastPathComponent().appendingPathComponent("Previews/Rhythm-Compare.html")
+                .deletingLastPathComponent().appendingPathComponent("Previews/Rhythm-Interactive.html")
         return try? String(contentsOf:url,encoding:.utf8)
     }()
 }

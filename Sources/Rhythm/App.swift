@@ -4,7 +4,22 @@ import SwiftUI
 
 @MainActor final class Diary: ObservableObject {
     private let store: Store
-    @Published var planHeight: CGFloat = 130
+    @Published var planHeight: CGFloat = 222
+    @Published var onDesktop = UserDefaults.standard.object(forKey:"onDesktop") as? Bool ?? true
+    var toggleLayer: () -> Void = {}
+    var drafts: [String:(text:String,kind:String)] = [:]
+    @Published private(set) var otherTypes = [Int:String]()
+    var weekTypes: [String] {
+        (0..<7).map { i in
+            if i == index { return entry.type }
+            return otherTypes[i] ?? snapshot?.note.entries[i].type ?? ""
+        }
+    }
+    func setType(_ type: String, day: Int) {
+        guard (0..<7).contains(day), ["","Core","Supportive","Rest"].contains(type) else { return }
+        if day == index { entry.type = type }
+        else { otherTypes[day] = type; scheduleSave() }
+    }
     var fitDesktop: (CGFloat) -> Void = { _ in }
     var showDesktop: () -> Void = {}
     @Published var revision = UUID()
@@ -24,17 +39,20 @@ import SwiftUI
     @Published var entry = Entry() {
         didSet {
             guard oldValue != entry else { return }
-            delay?.cancel()
-            saved = false
-            guard dirty else {
-                if snapshot != nil { error = "" }
-                return
-            }
-            delay = Task { [weak self] in
-                do { try await Task.sleep(for: .milliseconds(700)) }
-                catch { return }
-                self?.save()
-            }
+            scheduleSave()
+        }
+    }
+    private func scheduleSave() {
+        delay?.cancel()
+        saved = false
+        guard dirty else {
+            if snapshot != nil { error = "" }
+            return
+        }
+        delay = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(700)) }
+            catch { return }
+            self?.save()
         }
     }
     @Published var error = ""
@@ -44,7 +62,11 @@ import SwiftUI
     var needsSave: Bool { dirty || saving }
     var index: Int { (Week.calendar.component(.weekday,from:date)+5)%7 }
     var week: Week { Week(date) }
-    var dirty: Bool { snapshot.map { $0.note.entries[index] != entry } ?? false }
+    var dirty: Bool {
+        guard let snapshot else { return false }
+        return snapshot.note.entries[index] != entry ||
+            otherTypes.contains { snapshot.note.entries[$0.key].type != $0.value }
+    }
     init(home: URL = FileManager.default.homeDirectoryForCurrentUser) {
         store = Store(root:home.appendingPathComponent("Downloads/PhD/01 Daily"),
                       backups:home.appendingPathComponent("Library/Application Support/Rhythm/Backups"))
@@ -52,6 +74,7 @@ import SwiftUI
     func read(_ target: Date) {
         delay?.cancel()
         revision = UUID()
+        otherTypes = [:]
         date = target
         error = ""
         saved = false
@@ -81,6 +104,7 @@ import SwiftUI
     }
     func discardAndProceed() {
         delay?.cancel()
+        otherTypes = [:]
         if let snapshot { entry = snapshot.note.entries[index] }
         proceed(pending)
     }
@@ -92,10 +116,10 @@ import SwiftUI
             defer { writer = nil; saving = false }
             // Only one write at a time. Edits during I/O stay in the editor.
             while dirty, let base = snapshot {
-                let day = index, value = entry, destination = store
+                let day = index, value = entry, destination = store, types = weekTypes
                 do {
                     snapshot = try await Task.detached(priority: .userInitiated) {
-                        try destination.save(base, day: day, entry: value)
+                        try destination.save(base, day: day, entry: value, types: types)
                     }.value
                     error = ""
                 } catch {
@@ -165,6 +189,7 @@ import SwiftUI
         return .terminateLater
     }
     func applicationDidResignActive(_ notification: Notification) {
+        desktop.applicationInactive()
         guard popover.isShown, !diary.confirm else { return }
         log.notice("Closing on deactivation")
         popover.performClose(nil)
@@ -181,7 +206,7 @@ import SwiftUI
         let app = NSApplication.shared
         let delegate = Delegate()
         app.delegate = delegate
-        app.setActivationPolicy(.regular)
+        app.setActivationPolicy(.accessory)
         withExtendedLifetime(delegate) { app.run() }
     }
 }

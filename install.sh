@@ -19,7 +19,7 @@ if [[ -e "$app" ]]; then
 fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 install -m 644 Resources/Rhythm.icns "$app/Contents/Resources/Rhythm.icns"
-install -m 644 Previews/Rhythm-Compare.html "$app/Contents/Resources/Plan.html"
+install -m 644 Previews/Rhythm-Interactive.html "$app/Contents/Resources/Plan.html"
 install -m 755 "$bin/Rhythm" "$app/Contents/MacOS/Rhythm"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -28,8 +28,9 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>Rhythm</string>
 <key>CFBundleExecutable</key><string>Rhythm</string>
 <key>CFBundleIdentifier</key><string>local.rhythm.daily</string>
-<key>CFBundleShortVersionString</key><string>0.3.2</string>
-<key>CFBundleVersion</key><string>6</string>
+<key>CFBundleShortVersionString</key><string>0.4.0</string>
+<key>CFBundleVersion</key><string>7</string>
+<key>LSUIElement</key><true/>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>CFBundleIconFile</key><string>Rhythm.icns</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>

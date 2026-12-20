@@ -38,11 +38,14 @@ struct Store {
         return Snapshot(week:week,url:url,original:original,note:try Note(source,week:week))
     }
 
-    func save(_ base: Snapshot, day: Int, entry: Entry) throws -> Snapshot {
+    func save(_ base: Snapshot, day: Int, entry: Entry, types: [String]? = nil) throws -> Snapshot {
         let source = base.session.flatMap { $0.day == day ? $0.source : nil } ?? base.note
-        let text = try source.updating(day,with:entry)
+        let text = try source.updating(day,with:entry,types:types)
         var parsed = try Note(text,week:base.week)
         var expected = base.note.entries
+        if let types {
+            for i in expected.indices { expected[i].type = types[i] }
+        }
         expected[day] = entry
         try parsed.retainIDs(from:expected)
         let data = Data(text.utf8)
