@@ -11,6 +11,7 @@ struct Entry: Equatable {
     var focus = ""
     var actual = ""
     var status = ""
+    var tasks: [PlanItem] = []
     var recorded: Bool { self != Entry() }
 }
 
@@ -70,6 +71,8 @@ private func json(_ object: Any) throws -> String {
 
 struct Note {
     private static let marker = "- 实际进展："
+    private static let continuation = "  <!-- rhythm --> "
+    private(set) var plans: [PlanBlock] = []
     private var lines: [String]
     private var table: [String:Any]
     private var rows: [[String:Any]]
@@ -105,23 +108,37 @@ struct Note {
             guard let notes = section.firstIndex(of:"### Notes"), section.lastIndex(of:"### Notes") == notes else { throw error }
             let matches = l[(notes+1)..<end].indices.filter { l[$0].hasPrefix(Self.marker) }
             guard matches.count <= 1 else { throw error }
-            let actual = matches.first.map { String(l[$0].dropFirst(Self.marker.count)) } ?? ""
+            var actual = matches.first.map { String(l[$0].dropFirst(Self.marker.count)) } ?? ""
+            if let start = matches.first {
+                for line in l[(start+1)..<end].prefix(while: { $0.hasPrefix(Self.continuation) }) {
+                    actual += "\n" + line.dropFirst(Self.continuation.count)
+                }
+            }
+            let plan = PlanBlock(l,section:(h+1)..<notes)
+            plans.append(plan)
             positions.append((index,notes,matches.first))
-            entries.append(Entry(type:type,focus:focus,actual:actual,status:status))
+            entries.append(Entry(type:type,focus:focus,actual:actual,status:status,tasks:plan.slots.map(\.item)))
         }
     }
 
+    mutating func retainIDs(from previous: [Entry]) throws {
+        guard entries == previous else { throw Problem("写入后的周记无法完整还原，原文件未改动。") }
+        entries = previous
+    }
+
     func updating(_ i: Int, with entry: Entry) throws -> String {
-        guard !entry.actual.contains(where: { $0.isNewline }) else { throw Problem("实际进展请写在一行内。") }
         var l = lines
-        let p = positions[i]
-        if entries[i].actual != entry.actual {
-            let line = Self.marker + entry.actual
-            if let index = p.actual {
-                if entry.actual.isEmpty { l.remove(at:index) } else { l[index] = line }
-            } else { l.insert(line, at:p.notes+1) }
+        let p = positions[i], old = entries[i]
+        if old.actual != entry.actual {
+            let start = p.actual ?? p.notes+1
+            let count = p.actual == nil ? 0 : old.actual.components(separatedBy:"\n").count
+            let parts = entry.actual.components(separatedBy:"\n")
+            let replacement = entry.actual.isEmpty ? [] : [Self.marker + parts[0]] + parts.dropFirst().map { Self.continuation + $0 }
+            l.replaceSubrange(start..<(start+count),with:replacement)
         }
-        let old = entries[i]
+        if old.tasks != entry.tasks {
+            try plans[i].apply(entry.tasks,old:old.tasks,to:&l)
+        }
         if old.type != entry.type || old.focus != entry.focus || old.status != entry.status {
             var copy = table, r = rows
             var cells = r[p.row]["cells"] as! [String:Any]

@@ -167,6 +167,17 @@ body{overflow-x:clip}
 .finale svg{position:absolute;width:92%;height:62px;left:4%;top:-31px;overflow:visible;filter:drop-shadow(0 0 4px #ffcb43)}
 .finale i{position:absolute;top:0;width:6px;height:13px;border-radius:2px;opacity:0}
 .finale .star{width:15px;height:15px;clip-path:polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%)}
+.embedded{background:#fafaf8;min-height:0}
+.embedded .wrap{padding:0;max-width:none}
+.embedded .board{max-width:none}
+.embedded header,.embedded .line,.embedded .legend{display:none}
+.embedded .panel{border:0;box-shadow:none;border-radius:0;padding:33px 12px 8px}
+.embedded .finale{top:31px}
+.embedded .status{margin-bottom:10px}
+.embedded .status h3{font-size:16px}
+.embedded .status button{width:28px;height:26px;border-radius:8px;color:var(--muted)}
+.embedded .status button:hover{background:#edf0ef}
+.embedded .composer{margin-top:5px}
 </style>
 <svg style="display:none"><defs>
 <symbol id="pulse" viewBox="0 0 24 24"><path stroke-width="2.5" d="M1 12h5l3-10 5 20 3-14 2 4h4"/></symbol>
@@ -196,13 +207,15 @@ body{overflow-x:clip}
 </div>
 <dialog id="picker"><form method="dialog"><h3>完成时间</h3><input aria-label="完成时间" type="time" required><button value="ok">确定</button> <button value="cancel" formnovalidate>取消</button></form></dialog>
 <script>
-const compare=location.hash==='#compare'
+const native=window.rhythmInitial
+const compare=!native&&location.hash==='#compare'
+document.body.classList.toggle('embedded',!!native)
 document.body.classList.toggle('solo',!compare)
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
 const board=document.querySelector('.board'), picker=document.querySelector('#picker')
 const audioBtn=document.querySelector('#audioBtn'), scenarios=[...document.querySelectorAll('.scenarios button')]
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-let mode=0, sound=true, ctx
+let mode=0, sound=native?.sound??true, ctx
 function play(notes){
  if(!sound || !window.AudioContext)return
  try{
@@ -219,10 +232,16 @@ function play(notes){
   })
  }catch{}
 }
-audioBtn.onclick=()=>{
- sound=!sound
+function displaySound(){
  audioBtn.setAttribute('aria-pressed',sound)
  audioBtn.innerHTML=icon(sound?'audio':'mute')+(sound?'音效开':'音效关')
+ if(native)audioBtn.lastChild.textContent=''
+ audioBtn.setAttribute('aria-label',sound?'关闭音效':'开启音效')
+}
+audioBtn.onclick=()=>{
+ sound=!sound
+ displaySound()
+ if(native)window.webkit.messageHandlers.rhythm.postMessage({sound})
  play([660,880])
 }
 function motion(el,frames,duration,remove=false){
@@ -268,6 +287,7 @@ function celebrate(section){
   {transform:'scale(1)'},{transform:'scale(1.18)',color:'#ae5e00',offset:.38},{transform:'scale(1)'}
  ],crest,490)
  const layer=document.createElement('div')
+ if(native)layer.style.top=(window.scrollY+31)+'px'
  layer.className='finale'
  layer.setAttribute('aria-hidden','true')
  layer.innerHTML='<svg viewBox="0 0 400 62" preserveAspectRatio="none"><path pathLength="1" stroke="#f69e11" stroke-width="3.5" d="M0 31H128L146 31L157 21L169 40L182 31H191L200 3L211 57L221 22L230 31H400"/></svg>'
@@ -281,7 +301,7 @@ function celebrate(section){
  ],crest-120,680)
  const colors=['#ffad16','#8761eb','#368dff','#ffc83c','#14b89c']
  const span=Math.min(185,section.clientWidth*.43)
- const room=section.getBoundingClientRect().top-document.querySelector('.tools').getBoundingClientRect().bottom
+ const room=native?32:section.getBoundingClientRect().top-document.querySelector('.tools').getBoundingClientRect().bottom
  const peak=Math.max(30,Math.min(104,room))
  for(const side of [-1,1]){
   for(let i=0;i<18;i++){
@@ -363,7 +383,7 @@ function sample(){
   rows[1][0]='写完论文第三节初稿，解释两组实验结果的差异'
   rows[3][0]='把更新后的图表发给导师，确认下次讨论时间'
  }
- return rows.map(([name,,type])=>({name,time:'',type}))
+ return rows.map(([name,,type])=>({name,time:'',done:false,type}))
 }
 function stageFor(done,total){
  if(!total||!done)return 0
@@ -372,7 +392,12 @@ function stageFor(done,total){
  return done/total>=.5?1:0
 }
 function variant(key,title,subtitle){
- const tasks=sample()
+ const tasks=native?native.tasks:sample()
+ function commit(){
+  if(!native)return
+  const data=tasks.map(({id,name,type,time,done})=>({id,name,type,time,done}))
+  window.webkit.messageHandlers.rhythm.postMessage({tasks:data})
+ }
  const section=document.createElement('section')
  section.className='variant '+key
  section.innerHTML='<div class="title"><b class="letter">'+key+'</b><h2>'+title+'</h2><p>'+subtitle+'</p></div>'+
@@ -380,9 +405,13 @@ function variant(key,title,subtitle){
  '<form class="composer"><button aria-label="添加任务">＋</button><input aria-label="新任务" placeholder="添加任务" aria-keyshortcuts="Tab" title="Tab 切换分类，回车添加，Shift + Tab 返回"><button aria-label="确认添加">↵</button><div class="kinds" role="group" aria-label="新任务分类"><button type="button" aria-pressed="true">Core</button><button type="button" class="Sup" aria-pressed="false">Sup</button></div></form>'+
  '</div>'
  board.append(section)
+ if(native){
+  section.querySelector('.status').append(audioBtn)
+  displaySound()
+ }
  const find=s=>section.querySelector(s),list=find('.list'),draft=find('input')
  function progress(){
-  const count=tasks.filter(t=>t.time).length,all=count>0&&count===tasks.length
+  const count=tasks.filter(t=>t.done).length,all=count>0&&count===tasks.length
   if(key==='B'){
    section.dataset.stage=stageFor(count,tasks.length)
    if(!all)section.stopBurst?.()
@@ -393,7 +422,7 @@ function variant(key,title,subtitle){
   find('.fill').style.width=(100*count/(tasks.length||1))+'%'
   for(const head of list.querySelectorAll('.group-head')){
    const group=tasks.filter(t=>head.classList.contains(t.type))
-   head.querySelector('span').textContent=group.filter(t=>t.time).length+' / '+group.length
+   head.querySelector('span').textContent=group.filter(t=>t.done).length+' / '+group.length
   }
   return all
  }
@@ -404,11 +433,11 @@ function variant(key,title,subtitle){
    '<div class="meta"><button class="type '+t.type+'">'+icon(t.type)+(key==='C'?icon('switch'):t.type)+'</button><button class="time" title="修改完成时间"></button></div><button class="remove" title="删除任务">'+icon('cross')+'</button>'
   const [check,type,time,remove]=row.querySelectorAll('button'),field=row.querySelector('.edit')
   function sync(){
-   row.classList.toggle('done',!!t.time)
-   check.setAttribute('aria-checked',!!t.time)
+   row.classList.toggle('done',!!t.done)
+   check.setAttribute('aria-checked',!!t.done)
    check.setAttribute('aria-label',t.name)
-   time.hidden=!t.time
-   time.innerHTML=icon('clock')+t.time
+   time.hidden=!t.done
+   time.innerHTML=icon('clock')+(t.time||'--:--')
   }
   field.textContent=t.name
   // A drag from the title onto whitespace can dispatch a click on their ancestor.
@@ -425,25 +454,35 @@ function variant(key,title,subtitle){
    startedOnControl=false
    if(!ignore)check.click()
   }
+  let before=t.name
+  field.onfocus=()=>{before=t.name}
+  field.oninput=e=>{
+   if(e.isComposing)return
+   const text=field.innerText.replace(/[\r\n]+/g,' ').trim()
+   if(text && text!==t.name){t.name=text;commit()}
+  }
+  field.oncompositionend=()=>field.oninput({})
   field.onblur=()=>{
-   t.name=field.textContent.trim()||t.name
+   field.oninput({})
    field.textContent=t.name
    check.setAttribute('aria-label',t.name)
   }
   field.onkeydown=e=>{
    if(e.isComposing)return
-   if(e.key==='Escape')field.textContent=t.name
+   if(e.key==='Escape'){field.textContent=before;t.name=before;commit()}
    if(['Escape','Enter'].includes(e.key)){e.preventDefault();field.blur()}
   }
   check.onclick=()=>{
-   t.time=t.time?'':new Date().toTimeString().slice(0,5)
+   t.done=!t.done
+   t.time=t.done?new Date().toTimeString().slice(0,5):''
+   commit()
    sync()
-   feedback(key,row,section,tasks.every(x=>x.type!==t.type||x.time),progress())
+   feedback(key,row,section,tasks.every(x=>x.type!==t.type||x.done),progress())
   }
   time.onclick=()=>{
    const input=picker.querySelector('input')
-   input.value=t.time;picker.returnValue=''
-   picker.onclose=()=>{if(picker.returnValue==='ok'&&input.value){t.time=input.value;sync()}}
+   input.value=t.time||new Date().toTimeString().slice(0,5);picker.returnValue=''
+   picker.onclose=()=>{if(picker.returnValue==='ok'&&input.value){t.time=input.value;sync();commit()}}
    picker.showModal()
   }
   const other=t.type==='Core'?'Sup':'Core'
@@ -464,7 +503,8 @@ function variant(key,title,subtitle){
   sync()
   return row
  }
- function draw(){
+ function draw(changed=true){
+  if(changed)commit()
   list.replaceChildren()
   for(const category of ['Core','Sup']){
    const group=tasks.filter(t=>t.type===category)
@@ -489,8 +529,14 @@ function variant(key,title,subtitle){
  find('form').onsubmit=e=>{
   e.preventDefault()
   if(draft.value.trim()){
-   const t={name:draft.value.trim(),type:draftType,time:''}
+   const t={name:draft.value.trim(),type:draftType,time:'',done:false}
+   if(native){
+    const bytes=crypto.getRandomValues(new Uint8Array(16))
+    bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128
+    t.id=Array.from(bytes,(b,i)=>([4,6,8,10].includes(i)?'-':'')+b.toString(16).padStart(2,'0')).join('')
+   }
    tasks.push(t);draft.value='';draw()
+   if(native)draft.scrollIntoView({block:'nearest'})
    motion(t.row,{opacity:[.4,1],transform:['scale(.95)','none']},220)
   }
   draft.focus()
@@ -504,7 +550,7 @@ function variant(key,title,subtitle){
   }
   if(e.key==='Escape'){draft.value='';draft.blur()}
  }
- draw()
+ draw(false)
 }
 const deleted=[]
 document.addEventListener('keydown',e=>{

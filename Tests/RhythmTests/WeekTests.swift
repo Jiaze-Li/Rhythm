@@ -46,8 +46,11 @@ final class WeekTests: XCTestCase {
         let w = Week(Week.calendar.date(from:DateComponents(year:2026,month:12,day:7))!)
         let note = try Note(sample,week:w)
         for i in 0..<7 {
-            let changed = try Note(note.updating(i,with:entry),week:w)
-            XCTAssertEqual(changed.entries[i],entry)
+            // Simulate editing the legacy fields, keeping the loaded task list.
+            var edit = entry
+            edit.tasks = note.entries[i].tasks
+            let changed = try Note(note.updating(i,with:edit),week:w)
+            XCTAssertEqual(changed.entries[i],edit)
             XCTAssertEqual(try changed.updating(i,with:note.entries[i]).components(separatedBy:"\n```\n").last,
                            sample.components(separatedBy:"\n```\n").last)
         }

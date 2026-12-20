@@ -4,6 +4,15 @@ import SwiftUI
 
 @MainActor final class Diary: ObservableObject {
     private let store: Store
+    var showDesktop: () -> Void = {}
+    @Published var revision = UUID()
+    func receiveTasks(_ rows: [Any]) throws {
+        let items = try JSONDecoder().decode([PlanItem].self,from:JSONSerialization.data(withJSONObject:rows))
+        guard items.allSatisfy(\.valid), Set(items.map(\.id)).count == items.count else {
+            throw Problem("任务内容或时间无效，请检查。")
+        }
+        entry.tasks = items.filter { $0.type == "Core" } + items.filter { $0.type == "Sup" }
+    }
     @Published var snapshot: Snapshot?
     @Published var date = Date()
     private var delay: Task<Void, Never>?
@@ -40,6 +49,7 @@ import SwiftUI
     }
     func read(_ target: Date) {
         delay?.cancel()
+        revision = UUID()
         date = target
         error = ""
         saved = false
@@ -61,7 +71,7 @@ import SwiftUI
             let ok = await flush()
             navigating = false
             if ok && !dirty { proceed(target) }
-            else { pending = target; confirm = true }
+            else { pending = target; showDesktop(); confirm = true }
         }
     }
     func proceed(_ target: Date?) {
@@ -108,6 +118,7 @@ import SwiftUI
     let item = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
     let popover = NSPopover()
     let diary = Diary()
+    let desktop = Desktop()
     func applicationDidFinishLaunching(_ notification: Notification) {
         let menu = NSMenu()
         let edit = NSMenu(title:"编辑")
@@ -118,6 +129,7 @@ import SwiftUI
         edit.addItem(withTitle:"粘贴",action:#selector(NSText.paste(_:)),keyEquivalent:"v")
         edit.addItem(withTitle:"全选",action:#selector(NSText.selectAll(_:)),keyEquivalent:"a")
         NSApp.mainMenu = menu
+        desktop.start(diary)
         guard let button = item.button else { return }
         button.image = NSImage(systemSymbolName:"waveform.path.ecg",accessibilityDescription:"Rhythm")
         button.toolTip = "Rhythm · 每周节奏"
@@ -135,7 +147,7 @@ import SwiftUI
         }
         guard let button = item.button else { return }
         log.notice("Menu bar open")
-        if !diary.needsSave && !diary.navigating { diary.read(Date()) }
+        if diary.snapshot == nil && !diary.needsSave && !diary.navigating { diary.read(Date()) }
         popover.show(relativeTo:button.bounds,of:button,preferredEdge:.minY)
     }
     func popoverWillClose(_ notification: Notification) {

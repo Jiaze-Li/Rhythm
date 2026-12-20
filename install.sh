@@ -17,7 +17,8 @@ if [[ -e "$app" ]]; then
   unzip -tq "$zip"
   echo "$zip"
 fi
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+install -m 644 Previews/Rhythm-Compare.html "$app/Contents/Resources/Plan.html"
 install -m 755 "$bin/Rhythm" "$app/Contents/MacOS/Rhythm"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -26,8 +27,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>Rhythm</string>
 <key>CFBundleExecutable</key><string>Rhythm</string>
 <key>CFBundleIdentifier</key><string>local.rhythm.daily</string>
-<key>CFBundleShortVersionString</key><string>0.2.0</string>
-<key>CFBundleVersion</key><string>3</string>
+<key>CFBundleShortVersionString</key><string>0.3.0</string>
+<key>CFBundleVersion</key><string>4</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
 <key>NSDownloadsFolderUsageDescription</key><string>读取 PhD 的 01 Daily，在你保存时写入对应周记。</string>

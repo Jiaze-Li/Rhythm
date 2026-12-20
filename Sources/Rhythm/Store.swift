@@ -5,6 +5,8 @@ struct Snapshot {
     let url: URL
     let original: Data?
     let note: Note
+    // Keep original positions for undo across autosaves on this day.
+    var session: (day: Int, source: Note)? = nil
 }
 
 struct Store {
@@ -37,8 +39,12 @@ struct Store {
     }
 
     func save(_ base: Snapshot, day: Int, entry: Entry) throws -> Snapshot {
-        let text = try base.note.updating(day,with:entry)
-        let parsed = try Note(text,week:base.week)
+        let source = base.session.flatMap { $0.day == day ? $0.source : nil } ?? base.note
+        let text = try source.updating(day,with:entry)
+        var parsed = try Note(text,week:base.week)
+        var expected = base.note.entries
+        expected[day] = entry
+        try parsed.retainIDs(from:expected)
         let data = Data(text.utf8)
         let conflict = Problem("周记已在别处更改。草稿已保留，请复制后重新读取。")
         let latest = try load(base.week)
@@ -60,6 +66,6 @@ struct Store {
             } catch { failure = error }
         }
         if let error = failure ?? coordination { throw error }
-        return Snapshot(week:base.week,url:base.url,original:data,note:parsed)
+        return Snapshot(week:base.week,url:base.url,original:data,note:parsed,session:(day,source))
     }
 }

@@ -60,7 +60,11 @@ final class NSHostingController {
     func makeKey() { forcedKeys += 1 }
 }
 struct Panel { let diary: Diary }
+final class Desktop {
+    func start(_ diary: Diary) { diary.read(Date()) }
+}
 final class Diary {
+    var snapshot: Int? { reads == 0 ? nil : reads }
     var confirm = false
     var dirty = false
     var needsSave: Bool { dirty }

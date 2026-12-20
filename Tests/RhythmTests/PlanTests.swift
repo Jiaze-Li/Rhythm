@@ -1,0 +1,85 @@
+import XCTest
+import WebKit
+@testable import Rhythm
+
+@MainActor final class PlanTests: XCTestCase {
+    func fixture() throws -> Diary {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: home) }
+        try FileManager.default.createDirectory(at:home.appendingPathComponent("Downloads/PhD/01 Daily"),withIntermediateDirectories:true)
+        let diary = Diary(home:home)
+        diary.read(Date())
+        return diary
+    }
+
+    func testMoveDeleteRestoreAndNotes() async throws {
+        let diary = try fixture()
+        let file = try XCTUnwrap(diary.snapshot?.url)
+        try FileManager.default.createDirectory(at:file.deletingLastPathComponent(),withIntermediateDirectories:true)
+        let text = try diary.week.blank().replacingOccurrences(of:"### Supportive",with:"### Supportive ")
+            .replacingOccurrences(of:"- [ ] core1：",with:"- [X] 旧任务\n  - 子笔记")
+            .replacingOccurrences(of:"- [ ] core2：",with:"- [ ] 第二件")
+            .replacingOccurrences(of:"- [ ] s1：",with:"- [ ] 第三件")
+            .replacingOccurrences(of:"\n",with:"\r\n")
+        try text.write(to:file,atomically:true,encoding:.utf8)
+        diary.read(diary.date)
+        XCTAssertEqual(diary.entry.tasks.count,3)
+        var moved = diary.entry.tasks.removeFirst()
+        XCTAssertTrue(moved.done)
+        moved.type = "Sup"
+        moved.time = "09:37"
+        diary.entry.tasks.append(moved)
+        diary.entry.actual = "进展\n\n## 不能改动其他分区\n🙂"
+        let ok = await diary.flush()
+        XCTAssertTrue(ok,diary.error)
+        let after = try String(contentsOf:file,encoding:.utf8)
+        XCTAssertTrue(after.contains("- [x] 旧任务 ⏱ 09:37\r\n  - 子笔记"))
+        let prior = diary.entry
+        let deleted = diary.entry.tasks.remove(at:1)
+        let removed = await diary.flush()
+        XCTAssertTrue(removed,diary.error)
+        diary.entry.tasks.insert(deleted,at:1)
+        let restored = await diary.flush()
+        XCTAssertTrue(restored,diary.error)
+        diary.read(diary.date)
+        XCTAssertEqual(diary.entry,prior)
+        XCTAssertEqual(try String(contentsOf:file,encoding:.utf8),after)
+        XCTAssertFalse(diary.dirty)
+    }
+
+    func testWebKitBridgeWithoutWindow() async throws {
+        let diary = try fixture()
+        let board = TaskBoard(diary:diary,html:try XCTUnwrap(TaskBoard.html))
+        let bridge = board.makeCoordinator()
+        let web = board.makeView(bridge)
+        defer { TaskBoard.dismantleNSView(web,coordinator:bridge) }
+        web.frame = NSRect(x:0,y:0,width:425,height:325)
+        for _ in 0..<100 {
+            if (try? await web.evaluateJavaScript("!!document.querySelector('.embedded .composer')")) as? Bool == true { break }
+            try await Task.sleep(for:.milliseconds(40))
+        }
+        XCTAssertNil(web.window)
+        let count = try await web.evaluateJavaScript("document.querySelectorAll('.task').length")
+        XCTAssertEqual(count as? Int,0)
+        _ = try await web.evaluateJavaScript("""
+        document.querySelector('.kinds .Sup').click()
+        document.querySelector('.composer input').value='验证 <b>中文</b> 🍊'
+        document.querySelector('.composer').requestSubmit()
+        document.querySelector('.task .name').click()
+        true
+        """)
+        try await Task.sleep(for:.milliseconds(100))
+        let task = try XCTUnwrap(diary.entry.tasks.first)
+        XCTAssertEqual(task.name,"验证 <b>中文</b> 🍊")
+        XCTAssertEqual(task.type,"Sup")
+        XCTAssertTrue(task.done)
+        XCTAssertEqual(task.time.count,5)
+        let ok = await diary.flush()
+        XCTAssertTrue(ok,diary.error)
+        diary.read(diary.date)
+        XCTAssertEqual(diary.entry.tasks,[task])
+        _ = try await web.evaluateJavaScript("document.querySelector('.remove').click(); true")
+        try await Task.sleep(for:.milliseconds(80))
+        XCTAssertEqual(diary.entry.tasks,[task],"stale view must not write into another day")
+    }
+}

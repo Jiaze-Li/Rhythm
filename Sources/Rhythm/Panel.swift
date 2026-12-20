@@ -2,7 +2,7 @@ import SwiftUI
 
 struct Panel: View {
     @ObservedObject var diary: Diary
-    @FocusState var activeField: String?
+    var desktop = false
     let accent = Color(red: 0.88, green: 0.31, blue: 0.17)
     let names = Array("一二三四五六日")
     var title: String {
@@ -49,16 +49,18 @@ struct Panel: View {
             ForEach(0..<7,id: \.self) { i in
                 let day = diary.week.day(i)
                 let selected = i == diary.index
-                let logged = selected ? diary.entry.recorded : diary.snapshot?.note.entries[i].recorded == true
+                let kind = selected ? diary.entry.type : diary.snapshot?.note.entries[i].type ?? ""
+                let label = kind == "Supportive" ? "Sup" : kind
+                let tint: Color = kind == "Rest" ? .indigo : kind == "Supportive" ? .teal : kind == "Core" ? accent : .secondary
                 Button { diary.navigate(day) } label: {
                     VStack(spacing: 4) {
                         Text(String(names[i])).font(.system(size: 11)).opacity(selected ? 0.94 : 0.6)
                         Text(String(Week.calendar.component(.day,from:day))).font(.system(size: 16,weight:.semibold,design:.rounded))
-                        Circle().fill(logged ? (selected ? .white : accent) : .clear).frame(width: 4, height: 4)
+                        Text(label.isEmpty ? "–" : label).font(.system(size:11,weight:.semibold))
                     }
                     .frame(maxWidth:.infinity).padding(.vertical,7)
-                    .foregroundStyle(selected ? Color.white : .primary)
-                    .background(selected ? accent : Color.clear,in:RoundedRectangle(cornerRadius:14))
+                    .foregroundStyle(selected ? Color.white : tint)
+                    .background(selected ? tint : tint.opacity(0.09),in:RoundedRectangle(cornerRadius:14))
                     .contentShape(Rectangle())
                 }.buttonStyle(.plain).help(diary.week.iso(i))
             }
@@ -82,29 +84,34 @@ struct Panel: View {
             }
         }.padding(3).background(.secondary.opacity(0.065),in:RoundedRectangle(cornerRadius:12))
     }
-    func field(_ label: String,_ icon: String,_ hint: String,_ text: Binding<String>) -> some View {
-        VStack(alignment: .leading,spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: icon).foregroundStyle(activeField == label ? accent : .secondary)
-                Text(label).fontWeight(.medium).foregroundStyle(.secondary)
-            }.font(.system(size: 12))
-            TextField(hint,text:text).textFieldStyle(.plain).font(.system(size:15))
-                .focused($activeField, equals: label).padding(.vertical,2)
+    @ViewBuilder var editor: some View {
+        if desktop {
+            if diary.snapshot?.note.plans[diary.index].supported == true, let html = TaskBoard.html {
+                TaskBoard(diary:diary,html:html).id(diary.revision)
+                    .frame(minHeight:150,maxHeight:.infinity)
+                    .clipShape(RoundedRectangle(cornerRadius:16))
+            } else {
+                Text("无法加载计划，请检查周记的 Core 和 Supportive 分区或重新安装。")
+                    .foregroundStyle(.orange)
+            }
+            VStack(alignment:.leading,spacing:6) {
+                if !diary.entry.focus.isEmpty { Text("原计划 · " + diary.entry.focus).foregroundStyle(.secondary).textSelection(.enabled) }
+                if !diary.entry.status.isEmpty { Text("原随手记 · " + diary.entry.status).foregroundStyle(.secondary).textSelection(.enabled) }
+                Label("笔记",systemImage:"square.and.pencil").font(.headline)
+                ZStack(alignment:.topLeading) {
+                    if diary.entry.actual.isEmpty {
+                        Text("记录进展、想法或感受…").foregroundStyle(.tertiary).padding(.leading,5)
+                            .allowsHitTesting(false)
+                    }
+                    TextEditor(text:$diary.entry.actual).scrollContentBackground(.hidden)
+                        .accessibilityLabel("当日笔记")
+                }.font(.system(size:14)).frame(height:68)
+            }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
+            .background(Color.white,in:RoundedRectangle(cornerRadius:14))
+        } else {
+            Button("打开桌面计划") { diary.showDesktop() }
+                .buttonStyle(.borderedProminent)
         }
-        .frame(maxWidth:.infinity,alignment:.leading)
-        .padding(.vertical,12).contentShape(Rectangle())
-        .onTapGesture { activeField = label }
-    }
-    var editor: some View {
-        VStack(spacing:0) {
-            field("计划","scope",diary.entry.type == "Rest" ? "今天想怎么休息？" : "今天做到哪一步就够了？",$diary.entry.focus)
-            Divider()
-            field("实际记录","pencil.line","今天实际做了什么？",$diary.entry.actual)
-            Divider()
-            field("随手记","text.bubble","状态、感受，选填",$diary.entry.status)
-        }.padding(.horizontal,15)
-        .background(Color(nsColor:.textBackgroundColor).opacity(0.82),in:RoundedRectangle(cornerRadius:16))
-        .overlay(RoundedRectangle(cornerRadius:16).stroke(.primary.opacity(0.07)))
     }
     var footer: some View {
         HStack {
@@ -122,7 +129,7 @@ struct Panel: View {
         }.font(.system(size: 11, weight:.medium)).foregroundStyle(.secondary)
     }
     var body: some View {
-        VStack(alignment:.leading,spacing:14) {
+        VStack(alignment:.leading,spacing:10) {
             tools
             dateBar.padding(.top,4)
             strip
@@ -138,10 +145,12 @@ struct Panel: View {
                     Button("重新读取") { diary.navigate(diary.date) }
                 }
             }
-        }.padding(20).frame(width:388)
+            if diary.snapshot == nil { Button("打开桌面计划") { diary.showDesktop() } }
+        }.padding(.horizontal,16).padding(.vertical,12)
+        .frame(minWidth:desktop ? 380 : 388,maxWidth:desktop ? .infinity : 388,maxHeight:desktop ? .infinity : nil,alignment:.top)
         .background(Color(nsColor:.windowBackgroundColor))
         .tint(accent).disabled(diary.navigating)
-        .alert("周记未能保存",isPresented:$diary.confirm) {
+        .alert("周记未能保存",isPresented:Binding(get:{desktop && diary.confirm},set:{diary.confirm = $0})) {
             Button("重试保存") { diary.navigate(diary.pending) }
             Button("放弃草稿",role:.destructive) { diary.discardAndProceed() }
             Button("取消",role:.cancel) {}
