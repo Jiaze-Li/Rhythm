@@ -63,23 +63,52 @@ private actor CalendarReader {
     private var last = Date.distantPast
     private var cache = [String:String]()
     private var busy = false
+    private let preferences: UserDefaults
+    private let authorization: () -> EKAuthorizationStatus
+
+    init(preferences: UserDefaults = .standard,
+         authorization: @escaping () -> EKAuthorizationStatus = { EKEventStore.authorizationStatus(for:.event) }) {
+        self.preferences = preferences
+        self.authorization = authorization
+    }
 
     func start(_ diary: Diary) {
         self.diary = diary
-        if UserDefaults.standard.bool(forKey:"calendarSuggestions") {
-            enable(EKEventStore.authorizationStatus(for:.event) == .fullAccess)
+        restoreIfRequested()
+    }
+
+    private func restoreIfRequested() {
+        guard preferences.bool(forKey:"calendarSuggestions"), !busy else { return }
+        let status = authorization()
+        if status == .fullAccess {
+            if diary?.calendarEnabled == false { enable(true) }
+        } else {
+            pauseForPermission(status)
         }
+    }
+
+    // A changed app signature can invalidate access without a user opting out.
+    private func pauseForPermission(_ status: EKAuthorizationStatus) {
+        enable(false)
+        diary?.calendarMessage = status == .notDetermined
+            ? "日历同步已暂停，请点右上角的日历图标重新授权。"
+            : "日历同步已暂停，请在系统设置的「隐私与安全性 → 日历」允许 Rhythm 完全访问。"
     }
 
     func toggle() {
         guard let diary, !busy else { return }
-        if diary.calendarEnabled { enable(false); return }
+        if diary.calendarEnabled {
+            preferences.set(false,forKey:"calendarSuggestions")
+            enable(false)
+            return
+        }
         busy = true
         Task {
             defer { busy = false }
             let ok = (try? await reader.authorize()) == true
-            enable(ok)
-            if !ok { diary.calendarMessage = "请在系统设置的日历隐私权限中允许 Rhythm 访问" }
+            guard ok else { pauseForPermission(authorization()); return }
+            preferences.set(true,forKey:"calendarSuggestions")
+            enable(true)
         }
     }
 
@@ -91,7 +120,6 @@ private actor CalendarReader {
         diary?.calendarRows = []
         diary?.calendarMessage = ""
         diary?.calendarEnabled = value
-        UserDefaults.standard.set(value,forKey:"calendarSuggestions")
         guard value else { return }
         observer = NotificationCenter.default.addObserver(forName:.EKEventStoreChanged,object:nil,queue:.main) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
@@ -100,6 +128,7 @@ private actor CalendarReader {
     }
 
     func tick() {
+        restoreIfRequested()
         if Date().timeIntervalSince(last) >= 900 && pending == nil { refresh() }
     }
 
@@ -111,7 +140,8 @@ private actor CalendarReader {
             do { try await Task.sleep(for:.seconds(2)) } catch { return }
             guard let self else { return }
             defer { if !Task.isCancelled { pending = nil } }
-            guard EKEventStore.authorizationStatus(for:.event) == .fullAccess else { enable(false); return }
+            let status = authorization()
+            guard status == .fullAccess else { pauseForPermission(status); return }
             let events = await reader.read()
             guard !Task.isCancelled else { return }
             last = Date()

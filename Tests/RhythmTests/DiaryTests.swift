@@ -1,4 +1,5 @@
 import XCTest
+import EventKit
 @testable import Rhythm
 
 @MainActor final class DiaryTests: XCTestCase {
@@ -30,6 +31,28 @@ import XCTest
         reopened.read(diary.date)
         XCTAssertEqual(reopened.entry, diary.entry)
         XCTAssertFalse(FileManager.default.fileExists(atPath: home.appendingPathComponent("Library/Application Support/Rhythm/Backups").path))
+    }
+
+    func testCalendarPermissionLossPreservesIntent() throws {
+        let (_, diary) = try fixture()
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName:suite))
+        defer { defaults.removePersistentDomain(forName:suite) }
+        defaults.set(true,forKey:"calendarSuggestions")
+        var status = EKAuthorizationStatus.notDetermined
+        let calendar = CalendarPlan(preferences:defaults,authorization:{ status })
+        calendar.start(diary)
+        XCTAssertFalse(diary.calendarEnabled)
+        XCTAssertTrue(diary.calendarMessage.contains("重新授权"))
+        XCTAssertTrue(defaults.bool(forKey:"calendarSuggestions"))
+        status = .fullAccess
+        calendar.tick()
+        XCTAssertTrue(diary.calendarEnabled)
+        XCTAssertTrue(diary.calendarMessage.isEmpty)
+        calendar.toggle()
+        calendar.tick()
+        XCTAssertFalse(diary.calendarEnabled)
+        XCTAssertFalse(defaults.bool(forKey:"calendarSuggestions"))
     }
 
     func testExternalWeekAndObsidianLink() async throws {
