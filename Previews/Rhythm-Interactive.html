@@ -27,7 +27,11 @@ nav button{height:32px;min-width:30px;font-size:14px;font-weight:550}
 .day small[class=""]{color:#939895}
 .Core{color:var(--core)}.Sup{color:var(--sup)}.Rest{color:var(--rest)}
 .day span{width:28px;height:28px;border-radius:50%;display:grid;place-items:center}
-.day[aria-pressed=true] span{background:var(--hit)}
+.day[aria-pressed=true] span{background:currentColor}
+.day small{max-width:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#priority{flex:1;min-width:0;margin:0 9px;padding-left:9px;border-left:1px solid var(--line);font-size:14px;text-overflow:ellipsis}
+#suggestions button{display:flex;width:100%;justify-content:start;min-height:30px;font-size:14px;color:var(--hit)}
+#suggestions{font-size:12px;color:#78420c}
 .day[aria-pressed=true] b{color:white}
 .day b{font-weight:inherit}
 .status{border-top:1px solid var(--line);padding:7px 0 2px;position:relative;justify-content:space-between}
@@ -50,6 +54,11 @@ h2{font-size:15px}
 .edit:empty{display:inline-block;min-width:1em;min-height:20px}
 .done .edit:not(:focus){color:#777;text-decoration:line-through}
 .meta{margin-left:8px;display:grid;grid-template-columns:49px 51px;align-items:center}
+.task .star{grid-column:1;grid-row:1;font-size:19px;color:#807969;height:30px;opacity:0}
+.task .star[aria-pressed=true]{color:#bd7400;opacity:1}
+.task:hover .star,.star:focus-visible{opacity:1}
+.task.done .star{position:absolute;left:1px;top:0;font-size:12px;height:14px;width:14px;background:white}
+@media(hover:none){.task .star{opacity:1}}
 .type,.time,#kind{height:33px;font-size:13px}
 .type,#kind{font-weight:550;justify-content:flex-end;padding-right:8px}
 .type{grid-column:2;grid-row:1}
@@ -137,8 +146,9 @@ body.embedded{padding:0;background:white;scrollbar-width:thin}
 <button id="more" aria-label="更多" aria-haspopup="menu"><svg><use href="#dots"/></svg></button>
 </nav></header>
 <div id="days" aria-label="一周日期"></div>
-<div class="status"><h2>计划</h2><span class="score" aria-live="polite"></span><div class="track"><div class="fill"></div></div></div>
+<div class="status"><h2>计划</h2><input id="priority" placeholder="今日重点" aria-label="Main focus"><span class="score" aria-live="polite"></span><div class="track"><div class="fill"></div></div></div>
 <div class="list"></div>
+<div id="suggestions"></div>
 <form class="composer"><button aria-label="添加任务">＋</button><input placeholder="添加任务" aria-label="添加任务" autocomplete="off" title="Tab 切换分类，回车添加"><button aria-label="确认添加">↵</button><button id="kind" type="button" aria-label="新任务分类"></button></form>
 <div id="legacy"></div>
 <div class="memo">
@@ -173,12 +183,15 @@ if(native){
  db.sound=native.sound
  native.types.forEach((t,i)=>data(shift(monday(day),i)).type=t==='Supportive'?'Sup':t)
  Object.assign(data(),{tasks:native.tasks,note:native.note,draft:native.draft,kind:native.kind})
- $('legacy').textContent=[native.focus&&'原计划 · '+native.focus,native.status&&'原随手记 · '+native.status].filter(Boolean).join('\n')
+ native.focuses.forEach((text,i)=>data(shift(monday(day),i)).focus=text)
+ data().focus=native.focus
+ $('legacy').textContent=native.status?'原随手记 · '+native.status:''
  if(!native.supported){
   find('.composer').hidden=true
   $('legacy').textContent+='\n请检查周记中的 Core 和 Supportive 分区。'
  }
- window.rhythmStatus=(state,problem,desktop)=>{
+ window.rhythmStatus=(state,problem,desktop,info)=>{
+  if(info){native.calendar=info;suggestions()}
   native.desktop=desktop;saveStatus=state
   $('warning').textContent=problem
   $('warning').hidden=!problem
@@ -193,6 +206,20 @@ if(!db.seed){
 }
 let sound=db.sound,tasks=[],deleted=[]
 let previousRows=JSON.stringify(data().tasks), previousDraft=[data().draft,data().kind]
+let choosing=null
+function currentChoice(){return JSON.stringify([tasks,data().focus])}
+window.receiveFocus=id=>{
+ const valid=choosing===currentChoice()
+ choosing=null
+ $('priority').placeholder='今日重点'
+ if(!valid)return
+ const t=tasks.find(x=>!x.done&&x.id.toUpperCase()===id)
+ if(t){selectStar(t);draw()}
+ else{
+  $('warning').textContent='未能选出重点，可以手动点星标'
+  $('warning').hidden=false
+ }
+}
 function commit(){
  if(native){
   const d=data()
@@ -363,12 +390,39 @@ function stageFor(done,total){
   find('.fill').style.width=(100*count/(tasks.length||1))+'%'
   return all
  }
+ function shortName(t){
+  return t.name.replace(/^\d{1,2}:\d{2}\s*[–—-]\s*\d{1,2}:\d{2}\s+/,'').trim()||t.name
+ }
+ function setPriority(text){
+  data().focus=text
+  $('priority').value=text
+  if(native)post({action:'focus',text})
+  calendar()
+ }
+ function selectStar(t){
+  for(const task of tasks)delete task.starred
+  if(t)t.starred=true
+  setPriority(t?shortName(t):'')
+ }
+ function rename(t,text){
+  const linked=t.starred&&data().focus===shortName(t)
+  t.name=text
+  if(linked)setPriority(shortName(t))
+  commit()
+ }
  function makeRow(t){
   const row=document.createElement('div')
   row.className='task'
   row.innerHTML='<button class="check" role="checkbox"><span class="disc">'+icon('check')+'</span></button><div class="name"><span class="edit" contenteditable="plaintext-only" role="textbox" aria-label="任务名称"></span></div>'+
    '<div class="meta"><button class="type '+t.type+'">'+t.type+'</button><button class="time" title="修改完成时间"></button></div><button class="remove" title="删除任务">'+icon('cross')+'</button>'
   const [check,type,time,remove]=row.querySelectorAll('button'),field=row.querySelector('.edit')
+  const star=document.createElement('button')
+  star.className='star'
+  star.title=t.starred?'取消今日重点':'设为今日重点'
+  star.setAttribute('aria-pressed',!!t.starred)
+  star.textContent=t.starred?'★':'☆'
+  star.onclick=()=>{selectStar(t.starred?null:t);draw()}
+  row.querySelector('.meta').append(star)
   function sync(){
    row.classList.toggle('done',!!t.done)
    check.setAttribute('aria-checked',!!t.done)
@@ -396,7 +450,7 @@ function stageFor(done,total){
   field.oninput=e=>{
    if(e.isComposing)return
    const text=field.innerText.replace(/[\r\n]+/g,' ').trim()
-   if(text && text!==t.name){t.name=text;commit()}
+   if(text && text!==t.name)rename(t,text)
   }
   field.oncompositionend=()=>field.oninput({})
   field.onblur=()=>{
@@ -406,7 +460,7 @@ function stageFor(done,total){
   }
   field.onkeydown=e=>{
    if(e.isComposing)return
-   if(e.key==='Escape'){field.textContent=before;t.name=before;commit()}
+   if(e.key==='Escape'){field.textContent=before;rename(t,before)}
    if(['Escape','Enter'].includes(e.key)){e.preventDefault();field.blur()}
   }
   check.onclick=()=>{
@@ -433,8 +487,16 @@ function stageFor(done,total){
   }
   remove.onclick=()=>{
    const index=tasks.indexOf(t)
+   const focus=data().focus
+   if(t.starred)setPriority('')
    tasks.splice(index,1);draw()
-   deleted.push(()=>{tasks.splice(index,0,t);draw()})
+   deleted.push(()=>{
+    if(t.starred){
+     if(data().focus||tasks.some(x=>x.starred))delete t.starred
+     else setPriority(focus)
+    }
+    tasks.splice(index,0,t);draw()
+   })
    if(deleted.length>50)deleted.shift()
   }
   sync()
@@ -442,9 +504,10 @@ function stageFor(done,total){
  }
  function draw(changed=true){
   if(changed)commit()
+  suggestions()
   list.replaceChildren()
-  for(const category of ['Core','Sup']){
-   const group=tasks.filter(t=>t.type===category)
+  for(const category of ['star','Core','Sup']){
+   const group=tasks.filter(t=>category==='star'?t.starred:!t.starred&&t.type===category)
    if(!group.length)continue
    for(const task of group){
     const row=makeRow(task)
@@ -502,8 +565,9 @@ function calendar(){
   b.innerHTML='<span><b>'+d.getDate()+'</b></span><small></small>'
   const label=b.querySelector('small')
   label.className=type
-  label.textContent=type||'–'
-  b.title=pretty(d)+' '+weekday(d)+' · '+(type||'未分类')+' · 右键设置'
+  b.classList.add(type||'unset')
+  label.textContent=data(d).focus||'–'
+  b.title=pretty(d)+' '+weekday(d)+' · '+(type||'未分类')+' · '+(data(d).focus||'')+' · 右键设置'
   b.setAttribute('aria-pressed',iso(day)===iso(d))
   b.setAttribute('aria-label',b.title)
   let timer,held=false
@@ -552,15 +616,47 @@ draft.onkeydown=e=>{
  }
  if(e.key==='Escape'){draft.value='';draft.oninput();draft.blur()}
 }
-find('.composer').onsubmit=e=>{
- e.preventDefault()
- if(draft.value.trim()){
-  const t={name:draft.value.trim(),type:data().kind,time:'',done:false}
+function identify(t){
   if(native){
    const bytes=crypto.getRandomValues(new Uint8Array(16))
    bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128
    t.id=Array.from(bytes,(b,i)=>([4,6,8,10].includes(i)?'-':'')+b.toString(16).padStart(2,'0')).join('')
   }
+}
+$('priority').oninput=()=>{
+ data().focus=$('priority').value
+ if(native)post({action:'focus',text:data().focus})
+ calendar();commit()
+}
+function suggestions(){
+ if(!native)return
+ const box=$('suggestions')
+ box.textContent=native.calendar.message
+ if(!native.supported||!native.calendar.enabled)return
+ const key=s=>s.trim().toUpperCase().replace(/[–—-]/g,'-').replace(/\s/g,'')
+ for(const row of native.calendar.rows){
+  if(tasks.some(t=>[key(row.label),key(row.name)].includes(key(t.name))))continue
+  const b=document.createElement('button')
+  b.textContent='＋  '+row.name
+  b.title='从日历添加一条 Core 任务，空白时填入重点和日类型'
+  b.onclick=()=>{
+   if(!b.isConnected)return
+   const t={name:row.name,type:'Core',time:'',done:false}
+   identify(t);tasks.push(t)
+   if(!data().focus&&!tasks.some(x=>x.starred))selectStar(t)
+   if(!data().type){
+    data().type='Core';post({action:'type',day:(day.getDay()+6)%7,type:'Core'});calendar()
+   }
+   draw()
+  }
+  box.append(b)
+ }
+}
+find('.composer').onsubmit=e=>{
+ e.preventDefault()
+ if(draft.value.trim()){
+  const t={name:draft.value.trim(),type:data().kind,time:'',done:false}
+  identify(t)
   tasks.push(t);draft.value=data().draft='';draw()
   if(native)draft.scrollIntoView({block:'nearest'})
   motion(t.row,{opacity:[.35,1],transform:['scale(.98)','scale(1)']},180)
@@ -584,6 +680,7 @@ function jump(d){
  section.stopBurst?.()
  for(const a of section.getAnimations({subtree:true}))if(a.id==='finish')a.cancel()
  day=d;deleted=[];tasks=data().tasks
+ $('priority').value=data().focus||''
  calendar();choose(data().kind);draft.value=data().draft;note.value=data().note
  draw(false);fitNote()
 }
@@ -595,7 +692,13 @@ $('more').onclick=()=>{
  [sound?'关闭音效':'开启音效',()=>{sound=db.sound=!sound;commit();play([660,880])}]]
  if(deleted.length)actions.push(['撤销删除',undo])
  if(native){
-  actions.push([native.desktop?'切换到普通窗口':'放在桌面层',()=>post({action:'layer'})],
+  if(native.canPick&&tasks.some(t=>!t.done)&&!choosing)actions.unshift(['帮我选重点',()=>{
+   choosing=currentChoice()
+   $('priority').placeholder='正在选择…'
+   post({action:'chooseFocus'})
+  }])
+  actions.push([native.calendar.enabled?'关闭日历建议':'开启日历建议',()=>post({action:'calendar'})],
+   [native.desktop?'切换到普通窗口':'放在桌面层',()=>post({action:'layer'})],
    ['立即保存',()=>post({action:'save'})],['重新读取周记',()=>post({action:'reload'})],
    ['在访达中显示',()=>post({action:'reveal'})],['退出 Rhythm',()=>post({action:'quit'})])
   menu($('more'),actions,'Rhythm · '+saveStatus)

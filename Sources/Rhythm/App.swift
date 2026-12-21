@@ -4,6 +4,14 @@ import SwiftUI
 
 @MainActor final class Diary: ObservableObject {
     private let store: Store
+    let calendarPlan = CalendarPlan()
+    @Published var calendarRows = [[String:String]]()
+    @Published var calendarEnabled = false
+    @Published var calendarMessage = ""
+    var calendarInfo: [String:Any] {
+        ["enabled":calendarEnabled,"message":calendarMessage,
+         "rows":calendarRows.filter { $0["date"] == week.iso(index) }]
+    }
     @Published var planHeight: CGFloat = 222
     @Published var onDesktop = UserDefaults.standard.object(forKey:"onDesktop") as? Bool ?? true
     var toggleLayer: () -> Void = {}

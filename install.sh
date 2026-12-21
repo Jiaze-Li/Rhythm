@@ -19,6 +19,7 @@ if [[ -e "$app" ]]; then
 fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 install -m 644 Resources/Rhythm.icns "$app/Contents/Resources/RhythmTeal.icns"
+install -m 644 scripts/calendar-labels.py "$app/Contents/Resources/calendar-labels.py"
 install -m 644 Previews/Rhythm-Interactive.html "$app/Contents/Resources/Plan.html"
 install -m 755 "$bin/Rhythm" "$app/Contents/MacOS/Rhythm"
 cat > "$app/Contents/Info.plist" <<'PLIST'
@@ -34,6 +35,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>CFBundleIconFile</key><string>RhythmTeal.icns</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+<key>NSCalendarsFullAccessUsageDescription</key><string>读取未来七天的日程，在卡片上建议任务。Rhythm 不会修改日历。</string>
 <key>NSDownloadsFolderUsageDescription</key><string>读取 PhD 的 01 Daily，在你保存时写入对应周记。</string>
 </dict></plist>
 PLIST

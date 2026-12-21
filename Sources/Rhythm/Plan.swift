@@ -6,9 +6,12 @@ struct PlanItem: Codable, Equatable {
     var type: String
     var done = false
     var time = ""
+    var starred: Bool?
+    static let starMarker = " <!-- rhythm:focus -->"
 
     static func == (a: Self, b: Self) -> Bool {
-        a.name == b.name && a.type == b.type && a.done == b.done && a.time == b.time
+        a.name == b.name && a.type == b.type && a.done == b.done && a.time == b.time &&
+        (a.starred == true) == (b.starred == true)
     }
 
     var valid: Bool {
@@ -17,7 +20,8 @@ struct PlanItem: Codable, Equatable {
         (time.isEmpty || (done && time.range(of:"^([01][0-9]|2[0-3]):[0-5][0-9]$",options:.regularExpression) != nil))
     }
     var markdown: String {
-        "- [" + (done ? "x" : " ") + "] " + name + (time.isEmpty ? "" : " ⏱ " + time)
+        let text = "- [" + (done ? "x" : " ") + "] " + name + (time.isEmpty ? "" : " ⏱ " + time)
+        return text + (starred == true ? Self.starMarker : "")
     }
 }
 
@@ -42,6 +46,8 @@ struct PlanBlock {
                 let line = lines[i]
                 guard ["- [ ] ","- [x] ","- [X] "].contains(String(line.prefix(6))) else { continue }
                 var name = String(line.dropFirst(6))
+                let starred = name.hasSuffix(PlanItem.starMarker)
+                if starred { name.removeLast(PlanItem.starMarker.count) }
                 let done = !line.hasPrefix("- [ ]")
                 if !done && ["","core1：","core2：","s1：","s2："].contains(name.trimmingCharacters(in:.whitespaces)) { continue }
                 var time = ""
@@ -49,7 +55,7 @@ struct PlanBlock {
                     time = String(name.suffix(5))
                     name.removeSubrange(r)
                 }
-                let item = PlanItem(name:name,type:type,done:done,time:time)
+                let item = PlanItem(name:name,type:type,done:done,time:time,starred:starred ? true : nil)
                 guard item.valid else { continue }
                 var next = i+1
                 while next < end && (lines[next].hasPrefix("\t") || lines[next].hasPrefix("  ")) { next += 1 }

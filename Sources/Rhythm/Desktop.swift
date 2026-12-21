@@ -118,6 +118,7 @@ final class CardWindow: NSWindow {
 
     func start(_ diary: Diary) {
         diary.read(Date())
+        diary.calendarPlan.start(diary)
         let w = makeCard(diary)
         w.center()
         w.setFrameAutosaveName("RhythmCardPosition")
@@ -136,6 +137,7 @@ final class CardWindow: NSWindow {
         }
         rollover = Timer.scheduledTimer(withTimeInterval:60,repeats:true) { [weak self,weak diary] _ in
             Task { @MainActor in
+                diary?.calendarPlan.tick()
                 guard let self, let diary, !Week.calendar.isDateInToday(self.today) else { return }
                 if Week.calendar.isDate(diary.date,inSameDayAs:self.today) && !diary.needsSave && !diary.navigating && self.window?.isKeyWindow != true {
                     diary.read(Date())
@@ -192,6 +194,18 @@ struct TaskBoard: NSViewRepresentable {
                     }
                 case "save": diary.save()
                 case "reload": diary.navigate(diary.date)
+                case "calendar": diary.calendarPlan.toggle()
+                case "chooseFocus":
+                    guard let web = message.webView else { return }
+                    let tasks = diary.entry.tasks
+                    Task { [weak web, weak diary, revision] in
+                        let selected = await FocusPicker.pick(tasks)
+                        guard diary?.revision == revision else { return }
+                        web?.callAsyncJavaScript("window.receiveFocus(id)",
+                            arguments:["id":selected?.uuidString ?? ""],in:nil,in:.page,completionHandler:nil)
+                    }
+                case "focus":
+                    if let text = body["text"] as? String { diary.entry.focus = text }
                 case "layer": diary.toggleLayer()
                 case "quit": diary.navigate(nil)
                 case "reveal":
@@ -223,6 +237,8 @@ struct TaskBoard: NSViewRepresentable {
         let draft = diary.drafts[date]
         let info: [String:Any] = [
             "date":date, "types":diary.weekTypes, "note":diary.entry.actual,
+            "canPick":FocusPicker.available,
+            "calendar":diary.calendarInfo,"focuses":diary.snapshot?.note.entries.map(\.focus) ?? [],
             "focus":diary.entry.focus, "status":diary.entry.status,
             "supported":diary.snapshot?.note.plans[diary.index].supported == true,
             "draft":draft?.text ?? "", "kind":draft?.kind ?? "Core",
@@ -242,8 +258,8 @@ struct TaskBoard: NSViewRepresentable {
     func updateNSView(_ view: WKWebView,context: Context) {
         guard context.coordinator.revision == diary.revision else { return }
         let status = diary.error.isEmpty ? (diary.needsSave ? "正在保存…" : "自动保存") : "未保存"
-        view.callAsyncJavaScript("window.rhythmStatus?.(state,problem,desktop)",
-            arguments:["state":status,"problem":diary.error,"desktop":diary.onDesktop],
+        view.callAsyncJavaScript("window.rhythmStatus?.(state,problem,desktop,calendarInfo)",
+            arguments:["state":status,"problem":diary.error,"desktop":diary.onDesktop,"calendarInfo":diary.calendarInfo],
             in:nil,in:.page,completionHandler:nil)
     }
     static func dismantleNSView(_ view: WKWebView,coordinator: Bridge) {

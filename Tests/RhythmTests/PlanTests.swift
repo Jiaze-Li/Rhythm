@@ -122,6 +122,117 @@ import WebKit
         XCTAssertFalse(diary.dirty)
     }
 
+    func testCalendarRows() throws {
+        let start = Week.calendar.startOfDay(for: Date())
+        let end = Week.calendar.date(byAdding:.day,value:1,to:start)!
+        let timed = Booking(title:"PPMS-2 abc",start:Week.calendar.date(bySettingHour:8,minute:30,second:0,of:start)!,end:end)
+        XCTAssertEqual(timed.suggestion(try XCTUnwrap(Booking.label(timed.title)))?["name"],"08:30–24:00 PPMS2")
+        XCTAssertEqual(Booking.label("ppms2-zqh"),"PPMS2")
+        XCTAssertEqual(Booking.label("EBL Jeol Booking"),"EBL")
+        XCTAssertNil(Booking.label("已取消 EBL"))
+        XCTAssertNil(Booking.label("PPMS20"))
+        XCTAssertNil(Booking.label("生日"))
+        let allDay = Booking(title:"EBL",start:start,end:end,allDay:true)
+        XCTAssertEqual(allDay.suggestion("EBL")?["name"],"EBL")
+    }
+
+    func testOnDeviceChoice() async throws {
+        guard ProcessInfo.processInfo.environment["RHYTHM_TEST_MODEL"] == "1", FocusPicker.available else {
+            throw XCTSkip("Optional on-device inference")
+        }
+        let options = [PlanItem(name:"整理资料",type:"Sup"),
+                       PlanItem(name:"14:30–16:15 EBL",type:"Core"),
+                       PlanItem(name:"提交报告",type:"Core",done:true)]
+        let id = await FocusPicker.pick(options)
+        XCTAssertTrue(options.prefix(2).contains { $0.id == id })
+        print("Model selected example", options.firstIndex { $0.id == id } ?? -1)
+    }
+
+    func testStarSwitchAndUndo() async throws {
+        let diary = try fixture()
+        diary.entry.tasks = [PlanItem(name:"报告",type:"Core"),PlanItem(name:"组会",type:"Sup")]
+        let board = TaskBoard(diary:diary,html:try XCTUnwrap(TaskBoard.html))
+        let bridge = board.makeCoordinator()
+        let web = board.makeView(bridge)
+        defer { TaskBoard.dismantleNSView(web,coordinator:bridge) }
+        for _ in 0..<100 {
+            if (try? await web.evaluateJavaScript("!!document.querySelector('.task .star')")) as? Bool == true { break }
+            try await Task.sleep(for:.milliseconds(40))
+        }
+        let result = try await web.evaluateJavaScript("""
+        document.querySelector('.task .star').click()
+        document.querySelectorAll('.task .star')[1].click()
+        document.querySelector('.task .remove').click()
+        undo()
+        document.querySelector('.task .edit').textContent
+        """)
+        XCTAssertEqual(result as? String,"组会")
+        try await Task.sleep(for:.milliseconds(120))
+        let ok = await diary.flush()
+        XCTAssertTrue(ok,diary.error)
+        diary.read(diary.date)
+        XCTAssertEqual(diary.entry.focus,"组会")
+        XCTAssertEqual(diary.entry.tasks.filter { $0.starred == true }.map(\.name),["组会"])
+    }
+
+    func testCalendarSuggestionWithoutWindow() async throws {
+        let diary = try fixture()
+        diary.calendarEnabled = true
+        diary.calendarRows = [["date":diary.week.iso(diary.index),"name":"14:30–16:15 EBL","label":"EBL"]]
+        let board = TaskBoard(diary:diary,html:try XCTUnwrap(TaskBoard.html))
+        let bridge = board.makeCoordinator()
+        let web = board.makeView(bridge)
+        defer { TaskBoard.dismantleNSView(web,coordinator:bridge) }
+        for _ in 0..<100 {
+            if (try? await web.evaluateJavaScript("!!document.querySelector('#suggestions button')")) as? Bool == true { break }
+            try await Task.sleep(for:.milliseconds(40))
+        }
+        XCTAssertNil(web.window)
+        XCTAssertFalse(diary.dirty)
+        let left = try await web.evaluateJavaScript("""
+        document.querySelector('#suggestions button').click()
+        document.querySelectorAll('#suggestions button').length
+        """)
+        XCTAssertEqual(left as? Int,0)
+        try await Task.sleep(for:.milliseconds(100))
+        let ok = await diary.flush()
+        XCTAssertTrue(ok)
+        diary.read(diary.date)
+        XCTAssertEqual(diary.entry.tasks.map(\.name),["14:30–16:15 EBL"])
+        XCTAssertEqual(diary.entry.focus,"EBL")
+        XCTAssertEqual(diary.entry.tasks.first?.starred,true)
+        XCTAssertEqual(diary.entry.type,"Core")
+    }
+
+    func testAllDayKeepsManualChoices() async throws {
+        let diary = try fixture()
+        diary.entry.focus = "整理报告"
+        diary.entry.type = "Supportive"
+        diary.calendarEnabled = true
+        diary.calendarRows = [["date":diary.week.iso(diary.index),"name":"EBL","label":"EBL"]]
+        let board = TaskBoard(diary:diary,html:try XCTUnwrap(TaskBoard.html))
+        let bridge = board.makeCoordinator()
+        let web = board.makeView(bridge)
+        defer { TaskBoard.dismantleNSView(web,coordinator:bridge) }
+        for _ in 0..<100 {
+            if (try? await web.evaluateJavaScript("!!document.querySelector('#suggestions button')")) as? Bool == true { break }
+            try await Task.sleep(for:.milliseconds(40))
+        }
+        let left = try await web.evaluateJavaScript("""
+        document.querySelector('#suggestions button').click()
+        suggestions()
+        document.querySelectorAll('#suggestions button').length
+        """)
+        XCTAssertEqual(left as? Int,0)
+        try await Task.sleep(for:.milliseconds(100))
+        let ok = await diary.flush()
+        XCTAssertTrue(ok)
+        diary.read(diary.date)
+        XCTAssertEqual(diary.entry.tasks.map(\.name),["EBL"])
+        XCTAssertEqual(diary.entry.focus,"整理报告")
+        XCTAssertEqual(diary.entry.type,"Supportive")
+    }
+
     func testWebKitBridgeWithoutWindow() async throws {
         let diary = try fixture()
         let board = TaskBoard(diary:diary,html:try XCTUnwrap(TaskBoard.html))
