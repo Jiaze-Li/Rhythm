@@ -43,6 +43,12 @@ header{white-space:nowrap}
 .day small{max-width:calc(100% - 3px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #priority{flex:1;min-width:0;margin:0 9px;padding-left:9px;border-left:1px solid var(--line);font-size:14px;text-overflow:ellipsis}
 #suggestions{font-size:12px;color:#78420c}
+#allDay{max-width:94px;flex:none;margin-right:6px;gap:4px;color:#6d5729;background:#faf4e6;padding:0 7px;font-size:12px;line-height:21px;border-radius:7px}
+#allDay:hover{background:#f6eacf}
+#allDay span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#allDay small{font-size:11px;font-variant-numeric:tabular-nums}
+#popup.labels{max-width:min(255px,90vw)}
+#popup.labels button{height:auto;min-height:34px;text-align:left;overflow-wrap:anywhere}
 .day[aria-pressed=true] b{color:white}
 .day b{font-weight:inherit}
 .status{border-top:1px solid var(--line);padding:7px 0 2px;position:relative;justify-content:space-between}
@@ -64,16 +70,15 @@ h2{font-size:15px}
 .edit{cursor:text;outline:0}.edit:focus{box-shadow:0 1px var(--hit)}
 .edit:empty{display:inline-block;min-width:1em;min-height:20px}
 .done .edit:not(:focus){color:#777;text-decoration:line-through}
-.meta{margin-left:8px;display:grid;grid-template-columns:49px 51px;align-items:center}
+.meta{margin-left:4px;display:grid;grid-template-columns:24px 45px 51px;align-items:center}
 .task .star{grid-column:1;grid-row:1;font-size:19px;color:#807969;height:30px;opacity:0}
 .task .star[aria-pressed=true]{color:#bd7400;opacity:1}
 .task:hover .star,.star:focus-visible{opacity:1}
-.task.done .star{position:absolute;left:1px;top:0;font-size:12px;height:14px;width:14px;background:white}
 @media(hover:none){.task .star{opacity:1}}
 .type,.time,#kind{height:33px;font-size:13px}
 .type,#kind{font-weight:550;justify-content:flex-end;padding-right:8px}
-.type{grid-column:2;grid-row:1}
-.time{grid-column:1;grid-row:1;color:#575c61;font-variant-numeric:tabular-nums}
+.type{grid-column:3;grid-row:1}
+.time{grid-column:2;grid-row:1;color:#575c61;font-variant-numeric:tabular-nums}
 .remove{position:absolute;right:-8px;top:50%;margin-top:-12px;width:22px;height:24px;color:#858585;opacity:0;pointer-events:none;background:white}
 .remove svg{width:13px}.task .remove{width:18px}.task .type{padding-right:12px}
 .task:hover .remove,.task:focus-within .remove{opacity:1;pointer-events:auto}
@@ -113,8 +118,8 @@ dialog button.primary{background:var(--hit);color:white}
 footer{justify-content:space-between;gap:8px;margin-top:10px}
 footer span{font-size:12px;color:#6e7473}
 #warning{text-align:center;color:#a53c13;font-size:13px}
-@media(max-width:395px){.panel{padding-inline:15px}h1{font-size:19px}nav button{min-width:26px}#weekday{font-size:13px;margin-left:5px}.meta{grid-template-columns:47px 47px}.name{font-size:14px}.remove{right:-9px}}
-@media(hover:none){.remove,#expand{opacity:1;pointer-events:auto}.task .type{padding-right:14px}.meta{grid-template-columns:46px 54px}}
+@media(max-width:395px){.panel{padding-inline:15px}h1{font-size:19px}nav button{min-width:26px}#weekday{font-size:13px;margin-left:5px}.meta{grid-template-columns:24px 43px 47px}.name{font-size:14px}.remove{right:-9px}}
+@media(hover:none){.remove,#expand{opacity:1;pointer-events:auto}.task .type{padding-right:14px}.meta{grid-template-columns:24px 43px 54px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .wave{position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none}
 .particle{position:fixed;z-index:20;pointer-events:none;border-radius:5px}
@@ -168,7 +173,7 @@ body.embedded{padding:0;background:white;scrollbar-width:thin}
 </div>
 </nav></header>
 <div id="days" aria-label="一周日期"></div>
-<div class="status"><h2>计划</h2><input id="priority" placeholder="今日重点" aria-label="Main focus"><button id="undo" hidden title="撤销删除 ⌘Z" aria-label="撤销删除"><svg><use href="#reset"/></svg></button><button id="pick" hidden title="帮我选重点" aria-label="帮我选重点"><svg><use href="#spark"/></svg></button><span class="score" aria-live="polite"></span><div class="track"><div class="fill"></div></div></div>
+<div class="status"><h2>计划</h2><input id="priority" placeholder="今日重点" aria-label="Main focus"><button id="allDay" aria-label="全天事件" hidden><span></span><small></small></button><button id="undo" hidden title="撤销删除 ⌘Z" aria-label="撤销删除"><svg><use href="#reset"/></svg></button><button id="pick" hidden title="帮我选重点" aria-label="帮我选重点"><svg><use href="#spark"/></svg></button><span class="score" aria-live="polite"></span><div class="track"><div class="fill"></div></div></div>
 <div class="list"></div>
 <div id="suggestions"></div>
 <form class="composer"><button aria-label="添加任务">＋</button><input placeholder="添加任务" aria-label="添加任务" autocomplete="off" title="Tab 切换分类，回车添加"><button id="kind" type="button" aria-label="新任务分类"></button></form>
@@ -554,6 +559,7 @@ function closeMenu(){popup.hidden=true;popup.replaceChildren()}
 function menu(button,items,grid=false){
  closeMenu()
  popup.classList.toggle('day-picker',grid)
+ popup.classList.toggle('labels',button.id==='allDay')
  popup.setAttribute('aria-label',grid?'日类型':button.getAttribute('aria-label'))
  for(const item of items){
   if(!item){popup.append(document.createElement('hr'));continue}
@@ -677,7 +683,30 @@ $('priority').onchange=()=>{
  if(abbr&&abbr.length<title.length)native.aliases[title]=abbr
  else delete native.aliases[title]
 }
+function dayEvents(){
+ const same=s=>s.trim().toLowerCase().replace(/\s+/g,' ')
+ const seen=new Set(tasks.map(t=>same(t.name)))
+ const labels=native?native.calendar.labels:data().labels
+ return (labels||[]).filter(label=>{
+  const key=same(label)
+  if(seen.has(key))return false
+  seen.add(key);return true
+ })
+}
+$('allDay').onclick=()=>{
+ const items=dayEvents().map(label=>['＋ '+label,()=>{
+  if(!dayEvents().includes(label))return
+  const t={name:label,type:data().kind,time:'',done:false}
+  identify(t);tasks.push(t);draw()
+ }])
+ if(items.length)menu($('allDay'),items)
+}
 function suggestions(){
+ const labels=dayEvents(),badge=$('allDay')
+ badge.hidden=!labels.length
+ badge.querySelector('span').textContent=labels[0]||''
+ badge.querySelector('small').textContent=labels.length>1?'+'+(labels.length-1):''
+ badge.title='全天 · '+labels.join('、')+'（点击可加入计划）'
  if(native)$('suggestions').textContent=native.calendar.message
 }
 if(native){

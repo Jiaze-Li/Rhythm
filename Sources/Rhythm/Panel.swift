@@ -52,7 +52,7 @@ struct Panel: View {
             Button("显示卡片") { diary.showDesktop() }
             Toggle("放在桌面层",isOn:Binding(get:{diary.onDesktop},set:{_ in diary.toggleLayer()}))
             if FileManager.default.fileExists(atPath:diary.bookURL.path) {
-                Button("查看偏好记录") { NSWorkspace.shared.open(diary.bookURL) }
+                Button("查看偏好记录") { diary.showBook() }
             }
             Divider()
             Button("退出 Rhythm") { diary.navigate(nil) }

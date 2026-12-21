@@ -37,6 +37,7 @@ struct Booking {
         let time = end > start ? clock(start)+"–"+finish : clock(start)
         var row = ["date":date,"label":label,"name":allDay ? label : time+" "+label]
         row["event"] = eventID
+        if allDay { row["allDay"] = "true" }
         return row
     }
 }
@@ -128,6 +129,7 @@ private actor CalendarReader {
         if let observer { notifications.removeObserver(observer) }
         observer = nil
         diary?.calendarRows = []
+        diary?.dayLabels = [:]
         diary?.calendarMessage = ""
         diary?.calendarEnabled = value
         guard value else { return }
@@ -155,7 +157,7 @@ private actor CalendarReader {
             let events = await readEvents()
             guard !Task.isCancelled else { return }
             last = Date()
-            diary?.calendarRows = events.map { $0.row() }
+            diary?.receiveCalendar(events.map { $0.row() })
         }
     }
 }

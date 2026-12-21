@@ -57,6 +57,14 @@ import EventKit
                           backups:home.appendingPathComponent("Library/Application Support/Rhythm/Backups"))
         let next = Week.calendar.date(byAdding:.day,value:1,to:diary.date)!
         let key = Week(next).iso((diary.index+1)%7)
+        let original = try String(contentsOf:store.preferenceNote,encoding:.utf8)
+        XCTAssertTrue(original.contains("项目组会"))
+        try (original+"个人备注").write(to:store.preferenceNote,atomically:true,encoding:.utf8)
+        var updated = book
+        updated.aliases["实验讨论"] = "讨论"
+        try store.updatePreferenceNote(from:book,to:updated)
+        XCTAssertTrue(try String(contentsOf:store.preferenceNote,encoding:.utf8).hasSuffix("个人备注"))
+        XCTAssertThrowsError(try store.updatePreferenceNote(from:book,to:PreferenceBook()))
         try await store.importBookings([["name":"12:00–13:00 项目组会","date":key,"label":"项目组会"]])
         diary.read(next)
         XCTAssertEqual(diary.entry.focus,"组会")

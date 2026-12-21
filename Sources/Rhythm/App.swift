@@ -8,13 +8,35 @@ import SwiftUI
     var manualFocus: String?
     var book: PreferenceBook { (try? store.readBook()) ?? PreferenceBook() }
     var bookURL: URL { store.bookURL }
+    func showBook() {
+        do {
+            let existing = try store.readBook()
+            if !FileManager.default.fileExists(atPath:store.preferenceNote.path) {
+                try store.updatePreferenceNote(from:existing,to:existing)
+            }
+            if let url = obsidianURL(file:store.preferenceNote), NSWorkspace.shared.open(url) { return }
+            openNotice = "无法在 Obsidian 中打开偏好笔记。"
+        } catch { openNotice = "无法读取偏好记录，请检查文件权限。" }
+    }
     let calendarPlan = CalendarPlan()
     var calendarRows = [[String:String]]()
+    @Published var dayLabels = [String:[String]]()
+    func receiveCalendar(_ rows: [[String:String]]) {
+        var labels = [String:[String]]()
+        for row in rows where row["allDay"] == "true" {
+            guard let date = row["date"],let title = row["label"] else { continue }
+            if !(labels[date] ?? []).contains(where:{ $0.localizedCaseInsensitiveCompare(title) == .orderedSame }) {
+                labels[date,default:[]].append(title)
+            }
+        }
+        dayLabels = labels
+        calendarRows = rows.filter { $0["allDay"] != "true" }
+    }
     var typing = false
     @Published var calendarEnabled = false
     @Published var calendarMessage = ""
     var calendarInfo: [String:Any] {
-        ["enabled":calendarEnabled,"message":calendarMessage]
+        ["enabled":calendarEnabled,"message":calendarMessage,"labels":dayLabels[week.iso(index)] ?? []]
     }
     @Published var planHeight: CGFloat = 222
     @Published var onDesktop = UserDefaults.standard.object(forKey:"onDesktop") as? Bool ?? true
@@ -174,11 +196,11 @@ import SwiftUI
         }
     }
 
-    func obsidianURL() -> URL? {
+    func obsidianURL(file: URL? = nil) -> URL? {
         let vault = store.root.deletingLastPathComponent().lastPathComponent
         let pair: (String,String)
-        if let base = snapshot, FileManager.default.fileExists(atPath:base.url.path) {
-            pair = ("path",base.url.path)
+        if let target = file ?? snapshot?.url, FileManager.default.fileExists(atPath:target.path) {
+            pair = ("path",target.path)
         } else { pair = ("vault",vault) }
         let safe = CharacterSet.alphanumerics.union(CharacterSet(charactersIn:"-_.~"))
         guard let encoded = pair.1.addingPercentEncoding(withAllowedCharacters:safe) else { return nil }
@@ -234,7 +256,7 @@ import SwiftUI
                         do {
                             try destination.record(date:base.week.iso(day),old:base.note.entries[day],
                                                    new:value,manualStar:changeStar,manualFocus:changeFocus)
-                        } catch { openNotice = "周记已保存，偏好记录未更新，请检查 Preferences.json。" }
+                        } catch { openNotice = "周记已保存，偏好记录未完全同步，原笔记已保留。" }
                     }
                 } catch {
                     self.error = error.localizedDescription

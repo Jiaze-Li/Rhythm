@@ -192,12 +192,12 @@ import WebKit
         let week = Week(now)
         let i = (c.component(.weekday,from:now)+5)%7
         var rows = (0..<15).map { n in
-            Booking(title:"短标题 \(n)",start:now,end:now,allDay:true,eventID:"item-\(n)").row()
+            Booking(title:"短标题 \(n)",start:now,end:now,eventID:"item-\(n)").row()
         }
         let overnight = Booking(title:"临时安排",start:c.date(bySettingHour:23,minute:0,second:0,of:now)!,
                                 end:c.date(byAdding:.hour,value:26,to:now)!,eventID:"night")
         rows.append(overnight.row())
-        rows.append(Booking(title:"生日",start:now,end:now,allDay:true,eventID:"birthday").row())
+        rows.append(Booking(title:"生日",start:now,end:now,eventID:"birthday").row())
         try await store.importBookings(rows,now:now) { tasks in
             XCTAssertEqual(tasks.count,17)
             return nil
@@ -206,7 +206,7 @@ import WebKit
         XCTAssertEqual(e.tasks.count,17)
         XCTAssertTrue(e.tasks.contains { $0.name == "23:00–次日02:00 临时安排" })
         XCTAssertTrue(e.focus.isEmpty)
-        rows.append(Booking(title:"新日程",start:now,end:now,allDay:true,eventID:"new").row())
+        rows.append(Booking(title:"新日程",start:now,end:now,eventID:"new").row())
         try await store.importBookings(rows,now:now) { $0.last?.id }
         let updated = try store.load(week).note.entries[i]
         XCTAssertEqual(updated.tasks.count,18)
@@ -247,7 +247,9 @@ import WebKit
         let next = Week.calendar.date(byAdding:.day,value:1,to:today)!
         let tomorrow = Week(next).iso((diary.index+1)%7)
         let row = ["date":diary.week.iso(diary.index),"name":"14:30–16:15 EBL","label":"EBL","event":"fixture"]
-        let rows = [row,row,["date":tomorrow,"name":"08:30–24:00 PPMS2","label":"PPMS2"]]
+        var duplicate = row
+        duplicate["event"] = "second-source"
+        let rows = [row,row,duplicate,["date":tomorrow,"name":"08:30–24:00 PPMS2","label":"PPMS2"]]
         diary.calendarRows = rows
         await diary.applyCalendar()
         XCTAssertNil(diary.snapshot?.original)
@@ -276,16 +278,78 @@ import WebKit
         diary.entry.type = "Supportive"
         diary.entry.tasks = [PlanItem(name:"记录",type:"Sup")]
         diary.calendarEnabled = true
-        diary.calendarRows = [["date":diary.week.iso(diary.index),"name":"EBL","label":"EBL"]]
+        let day = diary.week.iso(diary.index)
+        diary.receiveCalendar([
+            ["date":day,"name":"冬至","label":"冬至","allDay":"true","event":"a"],
+            ["date":day,"name":"冬至","label":"冬至","allDay":"true","event":"b"],
+            ["date":day,"name":"14:00–15:00 EBL","label":"EBL"]])
+        XCTAssertEqual(diary.dayLabels[day],["冬至"])
         await diary.applyCalendar()
         XCTAssertFalse(diary.calendarRows.isEmpty)
         let ok = await diary.flush()
         XCTAssertTrue(ok)
         await diary.applyCalendar()
         await diary.checkWeek()
-        XCTAssertEqual(diary.entry.tasks.map(\.name),["EBL","记录"])
+        XCTAssertEqual(diary.entry.tasks.map(\.name),["14:00–15:00 EBL","记录"])
         XCTAssertEqual(diary.entry.focus,"整理报告")
         XCTAssertEqual(diary.entry.type,"Supportive")
+    }
+
+    func testCompletingStarredTaskKeepsFixedColumns() async throws {
+        let diary = try fixture()
+        diary.entry.tasks = [
+            PlanItem(name:"核对本周的实验安排并整理下一阶段的工作计划",type:"Core",starred:true),
+            PlanItem(name:"归档",type:"Sup")
+        ]
+        let board = TaskBoard(diary:diary,html:try XCTUnwrap(TaskBoard.html))
+        let bridge = board.makeCoordinator()
+        let web = board.makeView(bridge)
+        defer { TaskBoard.dismantleNSView(web,coordinator:bridge) }
+        web.frame = NSRect(x:0,y:0,width:356,height:320)
+        for _ in 0..<100 {
+            if (try? await web.evaluateJavaScript("!!document.querySelector('.task .star')")) as? Bool == true { break }
+            try await Task.sleep(for:.milliseconds(40))
+        }
+        let result = try await web.evaluateJavaScript("""
+        (()=>{
+          const row=document.querySelector('.task')
+          const rect=sel=>row.querySelector(sel).getBoundingClientRect()
+          const pos=()=>[rect('.star').left,rect('.star').top,rect('.name').width,rect('.name').height].join()
+          const before=pos()
+          row.querySelector('.check').click()
+          const star=row.querySelector('.star'),time=row.querySelector('.time')
+          if(time.hidden||!time.textContent||pos()!==before||getComputedStyle(star).opacity!=='1')return false
+          if(rect('.star').right>rect('.time').left||rect('.time').right>rect('.type').left)return false
+          row.querySelector('.check').click()
+          return time.hidden&&pos()===before&&star.getAttribute('aria-pressed')==='true'
+        })()
+        """)
+        XCTAssertEqual(result as? Bool,true)
+    }
+
+    func testDayBadgeWithoutExtraRow() async throws {
+        let diary = try fixture()
+        diary.dayLabels = [diary.week.iso(diary.index):["冬至","冬至","出差"]]
+        diary.entry.focus = "组会"
+        let board = TaskBoard(diary:diary,html:try XCTUnwrap(TaskBoard.html))
+        let bridge = board.makeCoordinator()
+        let web = board.makeView(bridge)
+        defer { TaskBoard.dismantleNSView(web,coordinator:bridge) }
+        web.frame = NSRect(x:0,y:0,width:356,height:210)
+        for _ in 0..<100 {
+            if (try? await web.evaluateJavaScript("!!document.querySelector('.day')")) as? Bool == true { break }
+            try await Task.sleep(for:.milliseconds(40))
+        }
+        let result = try await web.evaluateJavaScript("""
+        (()=>{
+          const b=$('allDay')
+          if(b.hidden||b.textContent!=='冬至+1'||tasks.length||$('priority').value!=='组会')return false
+          b.click()
+          popup.querySelector('button').click()
+          return tasks.length===1 && tasks[0].name==='冬至' && b.textContent==='出差' && $('priority').value==='组会'
+        })()
+        """)
+        XCTAssertEqual(result as? Bool,true)
     }
 
     func testWeekLabelWidths() async throws {

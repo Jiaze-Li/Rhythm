@@ -63,5 +63,48 @@ extension Store {
         encoder.outputFormatting = [.prettyPrinted,.sortedKeys,.withoutEscapingSlashes]
         try FileManager.default.createDirectory(at:bookURL.deletingLastPathComponent(),withIntermediateDirectories:true)
         try encoder.encode(book).write(to:bookURL,options:.atomic)
+        try updatePreferenceNote(from:original,to:book)
+    }
+}
+
+extension Store {
+    var preferenceNote: URL { root.appendingPathComponent("Rhythm 偏好.md") }
+
+    // Keep one readable copy across weeks. Only replace our exact previous block.
+    func updatePreferenceNote(from old: PreferenceBook, to book: PreferenceBook) throws {
+        func block(_ value: PreferenceBook) -> String {
+            func literal(_ title: String) -> String {
+                let ticks = String(repeating:"`",count:1+(title.split(whereSeparator: { $0 != "`" }).map(\.count).max() ?? 0))
+                return ticks+" "+title+" "+ticks
+            }
+            let aliases = value.aliases.keys.sorted().map { "- "+literal($0)+" → "+literal(value.aliases[$0]!) }
+            let choices = value.choices.map { "- "+$0.date+"　"+literal($0.previous)+" → "+literal($0.selected) }
+            return ["<!-- rhythm-preferences:start -->","## 重点简写",aliases.joined(separator:"\n"),
+                    "","## 星标改选",choices.joined(separator:"\n"),"<!-- rhythm-preferences:end -->"].joined(separator:"\n")
+        }
+        let url = preferenceNote
+        let fm = FileManager.default
+        if !fm.fileExists(atPath:url.path) {
+            let text = "# Rhythm 偏好\n\n> 以下记录由 Rhythm 更新。个人补充可以写在下方的「备注」里。\n\n"+block(book)+"\n\n## 备注\n"
+            try Data(text.utf8).write(to:url,options:.withoutOverwriting)
+            return
+        }
+        guard (try url.resourceValues(forKeys:[.isSymbolicLinkKey])).isSymbolicLink != true else {
+            throw Problem("偏好笔记路径指向链接。")
+        }
+        let original = try String(contentsOf:url,encoding:.utf8)
+        if original.contains(block(book)) { return }
+        let parts = original.components(separatedBy:block(old))
+        guard parts.count == 2 else { throw Problem("偏好笔记已手动修改，保留原文。") }
+        let updated = parts.joined(separator:block(book))
+        var issue: NSError?
+        var failure: Error?
+        NSFileCoordinator().coordinate(writingItemAt:url,options:[],error:&issue) { file in
+            do {
+                guard try String(contentsOf:file,encoding:.utf8) == original else { throw Problem("偏好笔记已更改。") }
+                try Data(updated.utf8).write(to:file,options:.atomic)
+            } catch { failure = error }
+        }
+        if let error = failure ?? issue { throw error }
     }
 }

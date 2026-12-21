@@ -22,7 +22,7 @@ extension Store {
             let day = Week.calendar.date(byAdding:.day,value:offset,to:today)!
             let week = Week(day), index = (Week.calendar.component(.weekday,from:day)+5)%7
             let date = week.iso(index)
-            let candidates = rows.filter { $0["date"] == date }
+            let candidates = rows.filter { $0["date"] == date && $0["allDay"] != "true" }
             var identifiers = [String]()
             var next = [[String:String]]()
             for row in candidates {
@@ -37,15 +37,13 @@ extension Store {
             guard !next.isEmpty else { continue }
             let base = try load(week)
             var entry = base.note.entries[index]
-            var existing = entry.tasks.map { key($0.name) }
+            var existing = Set(entry.tasks.map { key($0.name) })
             var labels = [String:String]()
             for row in next {
                 guard let name = row["name"], let label = row["label"] else { continue }
                 labels[name] = label
-                if let match = existing.firstIndex(of:key(name)) ?? existing.firstIndex(of:key(label)) {
-                    existing.remove(at:match)
-                    continue
-                }
+                if existing.contains(key(name)) || existing.contains(key(label)) { continue }
+                existing.insert(key(name))
                 let task = PlanItem(name:name,type:"Core")
                 if entry.type.isEmpty { entry.type = "Core" }
                 entry.tasks.insert(task,at:entry.tasks.firstIndex { $0.type == "Sup" } ?? entry.tasks.endIndex)
