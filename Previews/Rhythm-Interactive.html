@@ -32,15 +32,19 @@ header{white-space:nowrap}
 #pick svg,#undo svg{width:16px;height:16px}
 #pick:disabled{opacity:.5}
 @media(max-width:345px){#tools button{width:24px}#weekday{display:none}}
-#days{display:grid;grid-template-columns:repeat(7,1fr);margin:4px -7px 7px}
+#week{display:grid;grid-template-columns:22px minmax(0,1fr) 22px;margin:4px -15px 7px}
+#week>button{height:46px;color:#59635f}
+#week>button:hover{color:var(--hit);background:#edf6f3}
+#week>button svg{width:16px;height:16px;stroke-width:2}
+#days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
 .day{height:46px;flex-direction:column;position:relative;user-select:none;-webkit-touch-callout:none;font-size:16px;font-weight:620;font-variant-numeric:tabular-nums}
 .day small{font-size:12px;line-height:17px;font-weight:550}
-.day small.compact{font-size:11.5px;letter-spacing:-.15px}
+.day small.compact{font-size:11px;letter-spacing:-.55px}
 .day small[class=""]{color:#939895}
 .Core{color:var(--core)}.Sup{color:var(--sup)}.Rest{color:var(--rest)}
 .day span{width:28px;height:28px;border-radius:50%;display:grid;place-items:center}
 .day[aria-pressed=true] span{background:currentColor}
-.day small{max-width:calc(100% - 3px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.day small{max-width:calc(100% - 2px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #priority{flex:1;min-width:0;margin:0 9px;padding-left:9px;border-left:1px solid var(--line);font-size:14px;text-overflow:ellipsis}
 #suggestions{font-size:12px;color:#78420c}
 #allDay{max-width:94px;flex:none;margin-right:6px;gap:4px;color:#6d5729;background:#faf4e6;padding:0 7px;font-size:12px;line-height:21px;border-radius:7px}
@@ -163,16 +167,20 @@ body.embedded{padding:0;background:white;scrollbar-width:thin}
 <main>
 <div class="panel">
 <header><h1 id="date"></h1><span id="weekday"></span><nav>
-<button id="prev" aria-label="上一周" title="上一周"><svg><path d="M12 3L6 9l6 6"/></svg></button>
+<button id="prev" aria-label="前一天" title="前一天"><svg><path d="M12 3L6 9l6 6"/></svg></button>
 <button id="today">今天</button>
-<button id="next" aria-label="下一周" title="下一周"><svg><path d="M6 3l6 6-6 6"/></svg></button>
+<button id="next" aria-label="后一天" title="后一天"><svg><path d="M6 3l6 6-6 6"/></svg></button>
 <div id="tools" role="group" aria-label="快速操作">
 <button id="sound" aria-label="音效"></button>
 <button id="cal" aria-label="日历自动写入"><svg><use href="#calIcon"/></svg></button>
 <button id="obsidian" aria-label="在 Obsidian 中打开" title="在 Obsidian 中打开"><svg><use href="#gem"/></svg></button>
 </div>
 </nav></header>
+<div id="week" role="group" aria-label="按周浏览">
+<button id="prevWeek" aria-label="上一周" title="上一周"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
 <div id="days" aria-label="一周日期"></div>
+<button id="nextWeek" aria-label="下一周" title="下一周"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+</div>
 <div class="status"><h2>计划</h2><input id="priority" placeholder="今日重点" aria-label="Main focus"><button id="allDay" aria-label="全天事件" hidden><span></span><small></small></button><button id="undo" hidden title="撤销删除 ⌘Z" aria-label="撤销删除"><svg><use href="#reset"/></svg></button><button id="pick" hidden title="帮我选重点" aria-label="帮我选重点"><svg><use href="#spark"/></svg></button><span class="score" aria-live="polite"></span><div class="track"><div class="fill"></div></div></div>
 <div class="list"></div>
 <div id="suggestions"></div>
@@ -746,8 +754,10 @@ function jump(d){
  calendar();choose(data().kind);draft.value=data().draft;note.value=data().note
  draw(false);fitNote()
 }
-$('prev').onclick=()=>jump(shift(day,-7))
-$('next').onclick=()=>jump(shift(day,7))
+$('prev').onclick=()=>jump(shift(day,-1))
+$('next').onclick=()=>jump(shift(day,1))
+$('prevWeek').onclick=()=>jump(shift(day,-7))
+$('nextWeek').onclick=()=>jump(shift(day,7))
 $('today').onclick=()=>jump(new Date())
 function tools(){
  const enabled=native?native.calendar.enabled:!!db.calendar
@@ -795,7 +805,7 @@ if(native){
   const controls=[]
   if(!popup.hidden||picker.open||paper.open)controls.push([0,0,innerWidth,innerHeight])
   else{
-   for(const el of document.querySelectorAll('header button,#days,.status button,#priority,.composer,.memo,#legacy,#warning,#suggestions,.list')){
+   for(const el of document.querySelectorAll('header button,#week,.status button,#priority,.composer,.memo,#legacy,#warning,#suggestions,.list')){
     const r=el.getBoundingClientRect()
     if(!r.height||r.bottom<=0||r.top>=innerHeight)continue
     const list=el.classList.contains('list')

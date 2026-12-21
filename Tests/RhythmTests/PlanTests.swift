@@ -352,6 +352,37 @@ import WebKit
         XCTAssertEqual(result as? Bool,true)
     }
 
+    func testDayAndWeekNavigation() async throws {
+        let diary = try fixture()
+        let calendar = Week.calendar
+        let start = try XCTUnwrap(calendar.date(from:DateComponents(year:2026,month:12,day:31,hour:12)))
+        for (id,offset) in [("next",1),("prev",-1),("nextWeek",7),("prevWeek",-7),("today",0)] {
+            let date = offset < 0 ? calendar.date(byAdding:.day,value:1,to:start)! : start
+            diary.read(date)
+            let target = id == "today" ? Date() : calendar.date(byAdding:.day,value:offset,to:date)!
+            let board = TaskBoard(diary:diary,html:try XCTUnwrap(TaskBoard.html))
+            let bridge = board.makeCoordinator()
+            let web = board.makeView(bridge)
+            defer { TaskBoard.dismantleNSView(web,coordinator:bridge) }
+            web.frame = NSRect(x:0,y:0,width:356,height:210)
+            for _ in 0..<100 {
+                if (try? await web.evaluateJavaScript("!!document.querySelector('.day')")) as? Bool == true { break }
+                try await Task.sleep(for:.milliseconds(40))
+            }
+            let hit = try await web.evaluateJavaScript("""
+            (()=>{
+              const b=document.getElementById('\(id)'),r=b.getBoundingClientRect()
+              const ok=b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+              b.click()
+              return ok
+            })()
+            """)
+            XCTAssertEqual(hit as? Bool,true,id)
+            for _ in 0..<50 where diary.date == date { try await Task.sleep(for:.milliseconds(20)) }
+            XCTAssertTrue(calendar.isDate(diary.date,inSameDayAs:target),id)
+        }
+    }
+
     func testWeekLabelWidths() async throws {
         let diary = try fixture()
         let board = TaskBoard(diary:diary,html:try XCTUnwrap(TaskBoard.html))
@@ -426,7 +457,7 @@ import WebKit
         XCTAssertTrue(draggable(20,111))
         XCTAssertTrue(draggable(180,300))
         let result = try await web.evaluateJavaScript("""
-        Array.from(document.querySelectorAll('header button,.day,.task,#priority,#note,.composer')).map(el=>{
+        Array.from(document.querySelectorAll('header button,#week>button,.day,.task,#priority,#note,.composer')).map(el=>{
           const r=el.getBoundingClientRect()
           return [r.left+r.width/2,r.top+r.height/2]
         })
