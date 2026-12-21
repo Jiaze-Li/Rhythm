@@ -51,13 +51,6 @@ struct Panel: View {
             Button("显示卡片") { diary.showDesktop() }
             Toggle("放在桌面层",isOn:Binding(get:{diary.onDesktop},set:{_ in diary.toggleLayer()}))
             Divider()
-            Button("今天") { diary.navigate(Date()); diary.showDesktop() }
-            Button(diary.needsSave ? "立即保存" : "已自动保存") { diary.save() }.disabled(!diary.dirty)
-            Button("重新读取周记") { diary.navigate(diary.date) }
-            Button("在访达中显示周记") {
-                if let url = diary.snapshot?.url { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-            }.disabled(diary.snapshot?.original == nil)
-            Divider()
             Button("退出 Rhythm") { diary.navigate(nil) }
         }.padding(16).frame(width:235,alignment:.leading).buttonStyle(.link)
         .tint(Color(red:0.04,green:0.39,blue:0.36)).disabled(diary.navigating)

@@ -233,6 +233,48 @@ import WebKit
         XCTAssertEqual(diary.entry.type,"Supportive")
     }
 
+    func testCompactDayPickerAndMenus() async throws {
+        let diary = try fixture()
+        let board = TaskBoard(diary:diary,html:try XCTUnwrap(TaskBoard.html))
+        let bridge = board.makeCoordinator()
+        let web = board.makeView(bridge)
+        defer { TaskBoard.dismantleNSView(web,coordinator:bridge) }
+        web.frame = NSRect(x:0,y:0,width:356,height:210)
+        for _ in 0..<100 {
+            if (try? await web.evaluateJavaScript("!!document.querySelector('.day')")) as? Bool == true { break }
+            try await Task.sleep(for:.milliseconds(40))
+        }
+        XCTAssertNil(web.window)
+        let index = diary.index
+        let result = try await web.evaluateJavaScript("""
+        (()=>{
+          const open=i=>document.querySelectorAll('.day')[i].dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))
+          for(let i=0;i<7;i++){
+            open(i)
+            const r=popup.getBoundingClientRect()
+            const cells=Array.from(popup.children,b=>b.getBoundingClientRect())
+            if(r.left<0||r.right>356||r.top<42||r.bottom>210||popup.scrollHeight>popup.clientHeight)return 'bounds'
+            if(cells.length!==4||cells[0].top!==cells[1].top||cells[2].top<=cells[0].top||cells[0].left!==cells[2].left)return 'grid'
+          }
+          open(0)
+          popup.querySelector('.Rest').click()
+          open(0)
+          if(!popup.querySelector('.Rest[aria-checked=true]'))return 'selection'
+          popup.querySelector('.clear').click()
+          open(0)
+          if(!popup.querySelector('.clear[aria-checked=true]'))return 'clear'
+          document.getElementById('more').click()
+          if(popup.classList.contains('day-picker')||/日类型|展开笔记|立即保存|退出|桌面层|普通窗口/.test(popup.textContent))return 'duplicates'
+          if(!popup.textContent.includes('音效')||!popup.textContent.includes('日历'))return 'missing'
+          return 'ok'
+        })()
+        """)
+        XCTAssertEqual(result as? String,"ok")
+        try await Task.sleep(for:.milliseconds(100))
+        XCTAssertEqual(index,diary.index)
+        XCTAssertFalse(diary.dirty)
+    }
+
     func testWebKitBridgeWithoutWindow() async throws {
         let diary = try fixture()
         let board = TaskBoard(diary:diary,html:try XCTUnwrap(TaskBoard.html))

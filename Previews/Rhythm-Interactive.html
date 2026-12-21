@@ -70,8 +70,7 @@ h2{font-size:15px}
 .composer{margin:0 -8px 4px;padding:0;border-radius:9px;height:34px}
 .composer:focus-within{background:#f4f8f7}
 .composer input{flex:1;outline:none}
-.composer input+button{font-size:18px;color:var(--hit);width:28px}
-.composer input:placeholder-shown+button{visibility:hidden}
+.composer:has(input:not(:placeholder-shown)) button:first-child{color:var(--hit)}
 .composer button:first-child{width:36px;height:34px;color:#575d60;font-size:22px}
 #kind{gap:4px;padding-left:6px}
 #kind svg{width:13px}
@@ -84,7 +83,13 @@ input::placeholder,textarea::placeholder{color:#76797b;opacity:1}
 #popup,dialog{border:1px solid #0001;border-radius:13px;padding:5px;background:white;color:inherit;box-shadow:0 8px 32px #1916161f,0 1px 4px #0001}
 #popup{position:fixed;z-index:40;min-width:125px;max-height:90vh;overflow:auto}
 #popup button{width:100%;display:flex;justify-content:space-between;gap:16px;height:34px;padding:0 10px;font-size:14px}
-#popup small{display:block;color:#686b70;padding:6px 10px;font-size:12px}
+#popup.day-picker{display:grid;grid-template-columns:repeat(2,72px);gap:4px;min-width:0;padding:5px;border-radius:14px}
+#popup.day-picker button{position:relative;justify-content:center;height:38px;font-weight:600;border-radius:9px;background:color-mix(in srgb,currentColor 8%,white)}
+#popup.day-picker .clear{color:#62666b}
+#popup.day-picker button:hover{background:color-mix(in srgb,currentColor 16%,white)}
+#popup.day-picker button[aria-checked=true]{box-shadow:inset 0 0 0 1.5px currentColor}
+#popup.day-picker button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+#popup.day-picker svg{position:absolute;right:4px;top:4px;width:10px;height:10px;stroke-width:3}
 #popup hr{border:0;border-top:1px solid var(--line);margin:4px}
 dialog{padding:18px;max-width:92vw}
 dialog::backdrop{background:#17211f26}
@@ -149,7 +154,7 @@ body.embedded{padding:0;background:white;scrollbar-width:thin}
 <div class="status"><h2>计划</h2><input id="priority" placeholder="今日重点" aria-label="Main focus"><span class="score" aria-live="polite"></span><div class="track"><div class="fill"></div></div></div>
 <div class="list"></div>
 <div id="suggestions"></div>
-<form class="composer"><button aria-label="添加任务">＋</button><input placeholder="添加任务" aria-label="添加任务" autocomplete="off" title="Tab 切换分类，回车添加"><button aria-label="确认添加">↵</button><button id="kind" type="button" aria-label="新任务分类"></button></form>
+<form class="composer"><button aria-label="添加任务">＋</button><input placeholder="添加任务" aria-label="添加任务" autocomplete="off" title="Tab 切换分类，回车添加"><button id="kind" type="button" aria-label="新任务分类"></button></form>
 <div id="legacy"></div>
 <div class="memo">
 <button id="pencil" title="写笔记" aria-label="写笔记"><svg viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0zM15 5l4 4"/></svg></button>
@@ -190,9 +195,9 @@ if(native){
   find('.composer').hidden=true
   $('legacy').textContent+='\n请检查周记中的 Core 和 Supportive 分区。'
  }
- window.rhythmStatus=(state,problem,desktop,info)=>{
+ window.rhythmStatus=(state,problem,info)=>{
   if(info){native.calendar=info;suggestions()}
-  native.desktop=desktop;saveStatus=state
+  saveStatus=state
   $('warning').textContent=problem
   $('warning').hidden=!problem
   paper.querySelector('footer span').textContent=state
@@ -519,41 +524,49 @@ function stageFor(done,total){
  }
 
 function closeMenu(){popup.hidden=true;popup.replaceChildren()}
-function menu(button,items,caption=''){
+function menu(button,items,grid=false){
  closeMenu()
- if(caption){const s=document.createElement('small');s.textContent=caption;popup.append(s)}
+ popup.classList.toggle('day-picker',grid)
+ popup.setAttribute('aria-label',grid?'日类型':button.getAttribute('aria-label'))
  for(const item of items){
   if(!item){popup.append(document.createElement('hr'));continue}
   const [label,action,cls,selected]=item
   const b=document.createElement('button')
   b.textContent=label;b.className=cls||''
-  b.setAttribute('role','menuitem')
+  b.setAttribute('role',selected===undefined?'menuitem':'menuitemradio')
+  if(selected!==undefined)b.setAttribute('aria-checked',selected)
   if(selected)b.insertAdjacentHTML('beforeend',icon('check'))
   b.onclick=()=>{closeMenu();action()}
   popup.append(b)
  }
  const r=button.getBoundingClientRect()
  popup.hidden=false
- popup.style.left=Math.max(7,Math.min(innerWidth-popup.offsetWidth-7,r.right-popup.offsetWidth+5))+'px'
- const top=r.bottom+popup.offsetHeight+10<innerHeight?r.bottom+5:r.top-popup.offsetHeight-5
- popup.style.top=Math.max(native?42:6,top)+'px'
- popup.querySelector('button').focus({preventScroll:true})
+ const left=grid?r.left+(r.width-popup.offsetWidth)/2:r.right-popup.offsetWidth+5
+ popup.style.left=Math.max(7,Math.min(innerWidth-popup.offsetWidth-7,left))+'px'
+ const limit=innerHeight-popup.offsetHeight-6,minTop=native?42:6
+ const above=r.top-popup.offsetHeight-5
+ const top=r.bottom+5>limit&&above>=minTop?above:Math.min(limit,r.bottom+5)
+ popup.style.top=Math.max(minTop,top)+'px'
+ ;(popup.querySelector('[aria-checked=true]')||popup.querySelector('button')).focus({preventScroll:true})
 }
 document.addEventListener('pointerdown',e=>{if(!popup.contains(e.target))closeMenu()})
 document.addEventListener('keydown',e=>{
  if(popup.hidden)return
  if(e.key==='Escape')closeMenu()
- if(['ArrowUp','ArrowDown'].includes(e.key)){
+ const grid=popup.classList.contains('day-picker')
+ if(['ArrowUp','ArrowDown'].includes(e.key)||(grid&&['ArrowLeft','ArrowRight'].includes(e.key))){
   e.preventDefault()
   const items=[...popup.querySelectorAll('button')]
-  items[(items.indexOf(document.activeElement)+(e.key==='ArrowUp'?-1:1)+items.length)%items.length].focus()
+  const index=items.indexOf(document.activeElement)
+  const next=grid?index^(['ArrowLeft','ArrowRight'].includes(e.key)?1:2):(index+(e.key==='ArrowUp'?-1:1)+items.length)%items.length
+  items[next]?.focus()
  }
 })
 window.addEventListener('scroll',closeMenu)
 function types(b,d){
- menu(b,['Core','Sup','Rest',''].map(t=>[t||'清除分类',()=>{data(d).type=t;calendar()
+ menu(b,['Core','Sup','Rest',''].map(t=>[t||'清除',()=>{data(d).type=t;calendar()
  if(native)post({action:'type',day:(d.getDay()+6)%7,type:t})
- commit()},t,data(d).type===t]),pretty(d)+' · '+weekday(d))
+ commit()},t||'clear',data(d).type===t]),true)
 }
 function calendar(){
  $('date').textContent=pretty(day);$('weekday').textContent=weekday(day)
@@ -688,8 +701,7 @@ $('prev').onclick=()=>jump(shift(day,-7))
 $('next').onclick=()=>jump(shift(day,7))
 $('today').onclick=()=>jump(new Date())
 $('more').onclick=()=>{
- const actions=[['设置日类型',()=>types($('days').querySelector('[aria-pressed=true]'),day)],['展开笔记',expand],
- [sound?'关闭音效':'开启音效',()=>{sound=db.sound=!sound;commit();play([660,880])}]]
+ const actions=[[sound?'关闭音效':'开启音效',()=>{sound=db.sound=!sound;commit();play([660,880])}]]
  if(deleted.length)actions.push(['撤销删除',undo])
  if(native){
   if(native.canPick&&tasks.some(t=>!t.done)&&!choosing)actions.unshift(['帮我选重点',()=>{
@@ -698,10 +710,9 @@ $('more').onclick=()=>{
    post({action:'chooseFocus'})
   }])
   actions.push([native.calendar.enabled?'关闭日历建议':'开启日历建议',()=>post({action:'calendar'})],
-   [native.desktop?'切换到普通窗口':'放在桌面层',()=>post({action:'layer'})],
-   ['立即保存',()=>post({action:'save'})],['重新读取周记',()=>post({action:'reload'})],
-   ['在访达中显示',()=>post({action:'reveal'})],['退出 Rhythm',()=>post({action:'quit'})])
-  menu($('more'),actions,'Rhythm · '+saveStatus)
+   ['重新读取周记',()=>post({action:'reload'})],
+   ['在访达中显示',()=>post({action:'reveal'})])
+  menu($('more'),actions)
   return
  }
  actions.push(null,['导出当天 Markdown',()=>{
@@ -710,7 +721,7 @@ $('more').onclick=()=>{
   a.download='Rhythm-'+iso(day)+'.md';a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/markdown'}))
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
  }])
- menu($('more'),actions,'Rhythm · 本地样稿')
+ menu($('more'),actions)
 }
 jump(day);commit()
 if(native){

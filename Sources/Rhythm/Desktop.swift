@@ -206,8 +206,6 @@ struct TaskBoard: NSViewRepresentable {
                     }
                 case "focus":
                     if let text = body["text"] as? String { diary.entry.focus = text }
-                case "layer": diary.toggleLayer()
-                case "quit": diary.navigate(nil)
                 case "reveal":
                     if let base = diary.snapshot, base.original != nil {
                         NSWorkspace.shared.activateFileViewerSelecting([base.url])
@@ -242,7 +240,7 @@ struct TaskBoard: NSViewRepresentable {
             "focus":diary.entry.focus, "status":diary.entry.status,
             "supported":diary.snapshot?.note.plans[diary.index].supported == true,
             "draft":draft?.text ?? "", "kind":draft?.kind ?? "Core",
-            "sound":!UserDefaults.standard.bool(forKey:"mute"), "desktop":diary.onDesktop,
+            "sound":!UserDefaults.standard.bool(forKey:"mute"),
             "tasks":try! JSONSerialization.jsonObject(with:JSONEncoder().encode(diary.entry.tasks))
         ]
         let data = try! JSONSerialization.data(withJSONObject:info).base64EncodedString()
@@ -258,8 +256,8 @@ struct TaskBoard: NSViewRepresentable {
     func updateNSView(_ view: WKWebView,context: Context) {
         guard context.coordinator.revision == diary.revision else { return }
         let status = diary.error.isEmpty ? (diary.needsSave ? "正在保存…" : "自动保存") : "未保存"
-        view.callAsyncJavaScript("window.rhythmStatus?.(state,problem,desktop,calendarInfo)",
-            arguments:["state":status,"problem":diary.error,"desktop":diary.onDesktop,"calendarInfo":diary.calendarInfo],
+        view.callAsyncJavaScript("window.rhythmStatus?.(state,problem,calendarInfo)",
+            arguments:["state":status,"problem":diary.error,"calendarInfo":diary.calendarInfo],
             in:nil,in:.page,completionHandler:nil)
     }
     static func dismantleNSView(_ view: WKWebView,coordinator: Bridge) {
