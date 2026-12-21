@@ -763,7 +763,15 @@ find('.composer').onsubmit=e=>{
 }
 function undo(){deleted.pop()?.()}
 document.addEventListener('keydown',e=>{
- if(e.isComposing||!(e.metaKey||e.ctrlKey)||e.shiftKey)return
+ if(e.defaultPrevented||e.isComposing||e.keyCode===229||e.shiftKey)return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  if(e.metaKey||e.ctrlKey||e.altKey||!popup.hidden||picker.open||paper.open||
+     e.target.isContentEditable||e.target.closest?.('input,textarea,select'))return
+  e.preventDefault()
+  jump(shift(day,e.key==='ArrowLeft'?-1:1))
+  return
+ }
+ if(!(e.metaKey||e.ctrlKey))return
  const k=e.key.toLowerCase()
  if(k==='s'){e.preventDefault();commit();if(native)post({action:'save'})}
  if(k==='z'&&!picker.open&&!paper.open&&!e.target.isContentEditable&&!e.target.closest?.('input,textarea')&&deleted.length){

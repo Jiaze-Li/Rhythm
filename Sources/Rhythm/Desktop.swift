@@ -14,7 +14,14 @@ final class CardDragSurface: NSView {
     private var viewport = NSSize.zero
     override var isFlipped: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func mouseDown(with event: NSEvent) { window?.performDrag(with:event) }
+    override func mouseDown(with event: NSEvent) {
+        // Blank space intercepts the click before WebKit can end text editing.
+        if let web = superview as? WKWebView {
+            window?.makeFirstResponder(web)
+            web.evaluateJavaScript("if (!document.querySelector('dialog[open]')) document.activeElement?.blur()")
+        }
+        window?.performDrag(with:event)
+    }
 
     func update(_ rects: [[Double]], width: Double, height: Double) {
         viewport = NSSize(width:width,height:height)

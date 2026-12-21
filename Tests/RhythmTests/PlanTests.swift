@@ -430,7 +430,7 @@ import WebKit
         let diary = try fixture()
         let calendar = Week.calendar
         let start = try XCTUnwrap(calendar.date(from:DateComponents(year:2026,month:12,day:31,hour:12)))
-        for (id,offset) in [("next",1),("prev",-1),("nextWeek",7),("prevWeek",-7),("today",0)] {
+        for (id,offset) in [("next",1),("prev",-1),("nextWeek",7),("prevWeek",-7),("today",0),("ArrowLeft",-1),("ArrowRight",1)] {
             let date = offset < 0 ? calendar.date(byAdding:.day,value:1,to:start)! : start
             diary.read(date)
             let target = id == "today" ? Date() : calendar.date(byAdding:.day,value:offset,to:date)!
@@ -445,10 +445,19 @@ import WebKit
             }
             let hit = try await web.evaluateJavaScript("""
             (()=>{
-              const b=document.getElementById('\(id)'),r=b.getBoundingClientRect()
-              const ok=b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+              const key='\(id)'
+              const b=document.getElementById(key),r=b?.getBoundingClientRect()
               window.originalPage=document.getElementById('page')
               window.oldRevision=native.revision
+              if(key.startsWith('Arrow')){
+                const send=(el,opts={})=>el.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...opts}))
+                for(const field of [draft,note,$('priority')])if(!send(field))return false
+                for(const opt of ['metaKey','ctrlKey','shiftKey','altKey','isComposing']){
+                  if(!send(document.body,{[opt]:true}))return false
+                }
+                return !send(document.body)
+              }
+              const ok=b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
               b.click()
               return ok
             })()
