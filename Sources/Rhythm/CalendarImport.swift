@@ -4,7 +4,9 @@ import CryptoKit
 extension Store {
     // Keep a receipt outside the vault. A deleted or renamed checkbox must stay
     // deleted or renamed when EventKit reports the same occurrence again.
-    func importBookings(_ rows: [[String:String]], now: Date = Date()) throws {
+    func importBookings(_ rows: [[String:String]], now: Date = Date(),
+                        pick: ([PlanItem]) async -> UUID? = FocusPicker.pick) async throws {
+        var ranking = [(Week,Int,[String:String])]()
         let file = backups.deletingLastPathComponent().appendingPathComponent("CalendarImports.json")
         let fm = FileManager.default
         var receipts = fm.fileExists(atPath:file.path)
@@ -35,24 +37,40 @@ extension Store {
             guard !next.isEmpty else { continue }
             let base = try load(week)
             var entry = base.note.entries[index]
+            var existing = entry.tasks.map { key($0.name) }
+            var labels = [String:String]()
             for row in next {
                 guard let name = row["name"], let label = row["label"] else { continue }
-                let names = [key(name),key(label)]
-                if entry.tasks.contains(where:{ names.contains(key($0.name)) }) { continue }
-                var task = PlanItem(name:name,type:"Core")
-                if entry.focus.isEmpty && !entry.tasks.contains(where:{ $0.starred == true }) {
-                    entry.focus = label
-                    task.starred = true
+                labels[name] = label
+                if let match = existing.firstIndex(of:key(name)) ?? existing.firstIndex(of:key(label)) {
+                    existing.remove(at:match)
+                    continue
                 }
+                let task = PlanItem(name:name,type:"Core")
                 if entry.type.isEmpty { entry.type = "Core" }
                 entry.tasks.insert(task,at:entry.tasks.firstIndex { $0.type == "Sup" } ?? entry.tasks.endIndex)
             }
             try fm.createDirectory(at:file.deletingLastPathComponent(),withIntermediateDirectories:true)
             if entry != base.note.entries[index] {
                 _ = try save(base,day:index,entry:entry)
+                if entry.focus.isEmpty && !entry.tasks.contains(where:{ $0.starred == true }) {
+                    ranking.append((week,index,labels))
+                }
             }
             for id in identifiers { receipts[id] = date }
             try JSONEncoder().encode(receipts).write(to:file,options:.atomic)
+        }
+        // Persist every event before consulting the model. A missing model or
+        // concurrent manual edit can only prevent a star, never the import.
+        for (week,index,labels) in ranking {
+            guard let base = try? load(week) else { continue }
+            var entry = base.note.entries[index]
+            guard entry.focus.isEmpty, !entry.tasks.contains(where:{ $0.starred == true }),
+                  let id = await pick(entry.tasks),
+                  let i = entry.tasks.firstIndex(where:{ $0.id == id && !$0.done }) else { continue }
+            entry.tasks[i].starred = true
+            entry.focus = labels[entry.tasks[i].name] ?? entry.tasks[i].name
+            _ = try? save(base,day:index,entry:entry)
         }
     }
 }

@@ -1,4 +1,5 @@
 import XCTest
+import EventKit
 import WebKit
 @testable import Rhythm
 
@@ -126,14 +127,47 @@ import WebKit
         let start = Week.calendar.startOfDay(for: Date())
         let end = Week.calendar.date(byAdding:.day,value:1,to:start)!
         let timed = Booking(title:"PPMS-2 abc",start:Week.calendar.date(bySettingHour:8,minute:30,second:0,of:start)!,end:end)
-        XCTAssertEqual(timed.suggestion(try XCTUnwrap(Booking.label(timed.title)))?["name"],"08:30–24:00 PPMS2")
+        XCTAssertEqual(timed.row()["name"],"08:30–24:00 PPMS2")
         XCTAssertEqual(Booking.label("ppms2-zqh"),"PPMS2")
         XCTAssertEqual(Booking.label("EBL Jeol Booking"),"EBL")
-        XCTAssertNil(Booking.label("已取消 EBL"))
-        XCTAssertNil(Booking.label("PPMS20"))
-        XCTAssertNil(Booking.label("生日"))
+        XCTAssertEqual(Booking.label("已取消 EBL"),"已取消 EBL")
+        XCTAssertEqual(Booking.label("PPMS20"),"PPMS20")
+        XCTAssertEqual(Booking.label("生日"),"生日")
+        XCTAssertEqual(Booking.label("Squid booking"),"SQUID")
+        XCTAssertEqual(Booking.label("未分类\n活动"),"未分类 活动")
+        XCTAssertEqual(Booking.label("squids"),"squids")
         let allDay = Booking(title:"EBL",start:start,end:end,allDay:true)
-        XCTAssertEqual(allDay.suggestion("EBL")?["name"],"EBL")
+        XCTAssertEqual(allDay.row()["name"],"EBL")
+    }
+
+    func testCalendarNotificationAddsSQUID() async throws {
+        let diary = try fixture()
+        let suite = UUID().uuidString
+        let prefs = try XCTUnwrap(UserDefaults(suiteName:suite))
+        defer { prefs.removePersistentDomain(forName:suite) }
+        prefs.set(true,forKey:"calendarSuggestions")
+        let center = NotificationCenter()
+        let c = Week.calendar
+        let tomorrow = c.date(byAdding:.day,value:1,to:diary.date)!
+        let event = Booking(title:"squid的头",
+                            start:c.date(bySettingHour:10,minute:30,second:0,of:tomorrow)!,
+                            end:c.date(bySettingHour:12,minute:30,second:0,of:tomorrow)!)
+        var reads = 0
+        let plan = CalendarPlan(preferences:prefs,authorization:{ .fullAccess },notifications:center) {
+            reads += 1
+            return reads == 1 ? [] : [event]
+        }
+        plan.start(diary)
+        defer { plan.toggle() }
+        for _ in 0..<40 where reads == 0 { try await Task.sleep(for:.milliseconds(100)) }
+        XCTAssertEqual(reads,1)
+        XCTAssertTrue(diary.calendarRows.isEmpty)
+        for _ in 0..<3 { center.post(name:.EKEventStoreChanged,object:nil) }
+        for _ in 0..<40 where diary.calendarRows.isEmpty { try await Task.sleep(for:.milliseconds(100)) }
+        XCTAssertEqual(reads,2)
+        await diary.applyCalendar()
+        diary.read(tomorrow)
+        XCTAssertEqual(diary.entry.tasks.map(\.name),["10:30–12:30 SQUID的头"])
     }
 
     func testOnDeviceChoice() async throws {
@@ -148,14 +182,36 @@ import WebKit
         print("Model selected example", options.firstIndex { $0.id == id } ?? -1)
     }
 
-    func testCalendarClassificationOnDevice() async throws {
-        guard ProcessInfo.processInfo.environment["RHYTHM_TEST_MODEL"] == "1", FocusPicker.available else {
-            throw XCTSkip("Optional on-device inference")
+    func testCalendarNeverLetsModelFilterEvents() async throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:home) }
+        let store = Store(root:home.appendingPathComponent("notes"),backups:home.appendingPathComponent("copies"))
+        try FileManager.default.createDirectory(at:store.root,withIntermediateDirectories:true)
+        let c = Week.calendar
+        let now = c.startOfDay(for:Date())
+        let week = Week(now)
+        let i = (c.component(.weekday,from:now)+5)%7
+        var rows = (0..<15).map { n in
+            Booking(title:"短标题 \(n)",start:now,end:now,allDay:true,eventID:"item-\(n)").row()
         }
-        let names = await FocusPicker.calendarLabels(["项目组会","生日"])
-        XCTAssertEqual(names.count,2)
-        XCTAssertFalse(names.first?.isEmpty ?? true)
-        XCTAssertEqual(names.last,"")
+        let overnight = Booking(title:"临时安排",start:c.date(bySettingHour:23,minute:0,second:0,of:now)!,
+                                end:c.date(byAdding:.hour,value:26,to:now)!,eventID:"night")
+        rows.append(overnight.row())
+        rows.append(Booking(title:"生日",start:now,end:now,allDay:true,eventID:"birthday").row())
+        try await store.importBookings(rows,now:now) { tasks in
+            XCTAssertEqual(tasks.count,17)
+            return nil
+        }
+        let e = try store.load(week).note.entries[i]
+        XCTAssertEqual(e.tasks.count,17)
+        XCTAssertTrue(e.tasks.contains { $0.name == "23:00–次日02:00 临时安排" })
+        XCTAssertTrue(e.focus.isEmpty)
+        rows.append(Booking(title:"新日程",start:now,end:now,allDay:true,eventID:"new").row())
+        try await store.importBookings(rows,now:now) { $0.last?.id }
+        let updated = try store.load(week).note.entries[i]
+        XCTAssertEqual(updated.tasks.count,18)
+        XCTAssertEqual(updated.focus,"新日程")
+        XCTAssertEqual(updated.tasks.filter { $0.starred == true }.count,1)
     }
 
     func testStarSwitchAndUndo() async throws {
@@ -230,6 +286,41 @@ import WebKit
         XCTAssertEqual(diary.entry.tasks.map(\.name),["EBL","记录"])
         XCTAssertEqual(diary.entry.focus,"整理报告")
         XCTAssertEqual(diary.entry.type,"Supportive")
+    }
+
+    func testWeekLabelWidths() async throws {
+        let diary = try fixture()
+        let board = TaskBoard(diary:diary,html:try XCTUnwrap(TaskBoard.html))
+        let bridge = board.makeCoordinator()
+        let web = board.makeView(bridge)
+        defer { TaskBoard.dismantleNSView(web,coordinator:bridge) }
+        web.frame = NSRect(x:0,y:0,width:356,height:210)
+        for _ in 0..<100 {
+            if (try? await web.evaluateJavaScript("!!document.querySelector('.day')")) as? Bool == true { break }
+            try await Task.sleep(for:.milliseconds(40))
+        }
+        let result = try await web.evaluateJavaScript("""
+        (()=>{
+          const names=['PPMS2','SQUID','XAFS','PPMS2','EBL','项目讨论','PPMS2']
+          names.forEach((v,i)=>data(shift(monday(day),i)).focus=v)
+          calendar()
+          const labels=[...document.querySelectorAll('.day small')]
+          const sizes=labels.map(el=>{
+            const w=el.getBoundingClientRect().width
+            const copy=el.cloneNode(true)
+            copy.style.cssText='position:absolute;max-width:none;width:max-content;visibility:hidden'
+            el.after(copy)
+            const natural=copy.getBoundingClientRect().width
+            copy.remove()
+            return [el.textContent,w,natural,getComputedStyle(el).fontSize]
+          })
+          const ok=labels.length===7 && sizes.every(([name,w,natural],i)=>natural<=w&&labels[i].parentElement.title.includes(name))
+          return (ok?'OK ':'CLIPPED ')+JSON.stringify(sizes)
+        })()
+        """)
+        let widths = try XCTUnwrap(result as? String)
+        print("Week widths",widths)
+        XCTAssertTrue(widths.hasPrefix("OK"),widths)
     }
 
     func testCompactDayPickerAndMenus() async throws {

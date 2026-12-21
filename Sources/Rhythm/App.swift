@@ -120,7 +120,7 @@ import SwiftUI
         let rows = calendarRows, destination = store
         calendarRows = []
         do {
-            try await Task.detached(priority:.utility) { try destination.importBookings(rows) }.value
+            try await Task.detached(priority:.utility) { try await destination.importBookings(rows) }.value
             if calendarEnabled { calendarMessage = "" }
         } catch {
             if calendarEnabled { calendarMessage = "日历写入未完成，已有计划已保留。下次同步将重试。" }

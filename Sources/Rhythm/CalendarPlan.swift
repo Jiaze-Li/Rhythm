@@ -8,25 +8,34 @@ struct Booking {
     var allDay = false
     var eventID: String?
 
-    static func label(_ title: String) -> String? {
-        let s = title.uppercased()
-        if s.range(of:#"^(?:CANCELLED|CANCELED|取消|已取消)"#,options:.regularExpression) != nil { return nil }
-        for (pattern,label) in [(#"(?<![A-Z0-9])EBL(?![A-Z0-9])"#,"EBL"),
-                                (#"(?<![A-Z0-9])PPMS[ _#-]*(?:2|II)(?![A-Z0-9])"#,"PPMS2")] {
-            if s.range(of:pattern, options:.regularExpression) != nil { return label }
-        }
-        return nil
+    static func label(_ raw: String) -> String {
+        let title = raw.split(whereSeparator: { $0.isNewline }).joined(separator:" ").trimmingCharacters(in:.whitespaces)
+        if title.isEmpty { return "未命名日程" }
+        // Shorten familiar booking formats only. Other titles pass through intact.
+        if title.range(of:#"(?i)^EBL(?: +Jeol)?(?: +Booking)?$"#,options:.regularExpression) != nil { return "EBL" }
+        if title.range(of:#"(?i)^PPMS[ _#-]*(?:2|II)(?:[-_]\w+| +[a-z]{2,8})?$"#,options:.regularExpression) != nil { return "PPMS2" }
+        if title.range(of:#"(?i)^SQUID(?: +booking)?$"#,options:.regularExpression) != nil { return "SQUID" }
+        if title.lowercased().hasPrefix("squid的") { return "SQUID"+title.dropFirst(5) }
+        return title
     }
 
-    func suggestion(_ label: String) -> [String:String]? {
+    func row() -> [String:String] {
         let c = Week.calendar
         let day = c.startOfDay(for:start)
-        guard end > start, let tomorrow = c.date(byAdding:.day,value:1,to:day), allDay || end <= tomorrow else { return nil }
+        let label = Self.label(title)
+        let tomorrow = c.date(byAdding:.day,value:1,to:day)!
         func clock(_ date: Date) -> String {
             String(format:"%02d:%02d",c.component(.hour,from:date),c.component(.minute,from:date))
         }
         let date = Week(day).iso((c.component(.weekday,from:day)+5)%7)
-        var row = ["date":date,"label":label,"name":allDay ? label : clock(start)+"–"+(end == tomorrow ? "24:00" : clock(end))+" "+label]
+        let finish: String
+        if end == tomorrow { finish = "24:00" }
+        else if end > tomorrow {
+            let days = c.dateComponents([.day],from:day,to:c.startOfDay(for:end)).day ?? 1
+            finish = (days == 1 ? "次日" : "+\(days)天 ") + clock(end)
+        } else { finish = clock(end) }
+        let time = end > start ? clock(start)+"–"+finish : clock(start)
+        var row = ["date":date,"label":label,"name":allDay ? label : time+" "+label]
         row["event"] = eventID
         return row
     }
@@ -43,10 +52,8 @@ private actor CalendarReader {
         let p = store.predicateForEvents(withStart:start,end:end,calendars:nil)
         return store.events(matching:p).compactMap { event -> Booking? in
             guard event.status != .canceled, event.startDate >= start, event.startDate < end,
-                  let title = event.title?.trimmingCharacters(in:.whitespacesAndNewlines), !title.isEmpty,
-                  title.count <= 120, !title.contains(where:\.isNewline),
-                  event.attendees?.contains(where:{ $0.isCurrentUser && $0.participantStatus == .declined }) != true,
-                  title.range(of:#"(?i)^(cancelled|canceled|取消|已取消)"#,options:.regularExpression) == nil else { return nil }
+                  event.attendees?.contains(where:{ $0.isCurrentUser && $0.participantStatus == .declined }) != true else { return nil }
+            let title = event.title ?? ""
             let repeatKey = event.hasRecurrenceRules || event.isDetached
                 ? String((event.occurrenceDate ?? event.startDate).timeIntervalSince1970) : ""
             return Booking(title:title,start:event.startDate,end:event.endDate,allDay:event.isAllDay,
@@ -61,15 +68,19 @@ private actor CalendarReader {
     private var pending: Task<Void,Never>?
     private var observer: NSObjectProtocol?
     private var last = Date.distantPast
-    private var cache = [String:String]()
     private var busy = false
     private let preferences: UserDefaults
     private let authorization: () -> EKAuthorizationStatus
+    private let notifications: NotificationCenter
+    private let readEvents: () async -> [Booking]
 
     init(preferences: UserDefaults = .standard,
-         authorization: @escaping () -> EKAuthorizationStatus = { EKEventStore.authorizationStatus(for:.event) }) {
+         authorization: @escaping () -> EKAuthorizationStatus = { EKEventStore.authorizationStatus(for:.event) },
+         notifications: NotificationCenter = .default, readEvents: (() async -> [Booking])? = nil) {
         self.preferences = preferences
         self.authorization = authorization
+        self.notifications = notifications
+        self.readEvents = readEvents ?? { [reader] in await reader.read() }
     }
 
     func start(_ diary: Diary) {
@@ -114,14 +125,13 @@ private actor CalendarReader {
 
     private func enable(_ value: Bool) {
         pending?.cancel()
-        if let observer { NotificationCenter.default.removeObserver(observer) }
+        if let observer { notifications.removeObserver(observer) }
         observer = nil
-        cache.removeAll()
         diary?.calendarRows = []
         diary?.calendarMessage = ""
         diary?.calendarEnabled = value
         guard value else { return }
-        observer = NotificationCenter.default.addObserver(forName:.EKEventStoreChanged,object:nil,queue:.main) { [weak self] _ in
+        observer = notifications.addObserver(forName:.EKEventStoreChanged,object:nil,queue:.main) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
         }
         refresh()
@@ -142,54 +152,10 @@ private actor CalendarReader {
             defer { if !Task.isCancelled { pending = nil } }
             let status = authorization()
             guard status == .fullAccess else { pauseForPermission(status); return }
-            let events = await reader.read()
+            let events = await readEvents()
             guard !Task.isCancelled else { return }
             last = Date()
-            let agent = UserDefaults.standard.string(forKey:"calendarLocalModel") ?? ""
-            var results = [[String:String]]()
-            var unknown = [String]()
-            for e in events {
-                if let label = Booking.label(e.title), let row = e.suggestion(label), !results.contains(row) {
-                    results.append(row)
-                } else if (!agent.isEmpty || FocusPicker.available), Booking.label(e.title) == nil, cache[e.title] == nil,
-                          !unknown.contains(e.title), unknown.count < 12 { unknown.append(e.title) }
-            }
-            if !unknown.isEmpty {
-                let labels = agent.isEmpty ? await FocusPicker.calendarLabels(unknown)
-                    : await LocalLabels.shared.classify(unknown,model:agent)
-                guard !Task.isCancelled else { return }
-                for (title,label) in zip(unknown,labels) { cache[title] = label }
-            }
-            cache = cache.filter { key,_ in events.contains { $0.title == key } }
-            for e in events {
-                if let label = cache[e.title], !label.isEmpty, let row = e.suggestion(label),
-                   !results.contains(row) { results.append(row) }
-            }
-            diary?.calendarRows = results
+            diary?.calendarRows = events.map { $0.row() }
         }
-    }
-}
-
-private actor LocalLabels {
-    static let shared = LocalLabels()
-    func classify(_ titles: [String],model: String) -> [String] {
-        guard !Task.isCancelled, let script = Bundle.main.url(forResource:"calendar-labels",withExtension:"py"),
-              let data = try? JSONEncoder().encode(titles) else { return [] }
-        let p = Process(), input = Pipe(), output = Pipe()
-        p.executableURL = URL(fileURLWithPath:"/usr/bin/python3")
-        p.arguments = ["-I",script.path,model]
-        p.standardInput = input
-        p.standardOutput = output
-        p.standardError = FileHandle.nullDevice
-        do {
-            try p.run()
-            try input.fileHandleForWriting.write(contentsOf:data)
-            try input.fileHandleForWriting.close()
-            let bytes = output.fileHandleForReading.readDataToEndOfFile()
-            p.waitUntilExit()
-            guard p.terminationStatus == 0, let labels = try? JSONDecoder().decode([String].self,from:bytes),
-                  labels.count == titles.count else { return [] }
-            return labels
-        } catch { try? input.fileHandleForWriting.close(); return [] }
     }
 }
