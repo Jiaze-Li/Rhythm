@@ -374,6 +374,18 @@ import WebKit
         let result = try await web.evaluateJavaScript("""
         (()=>{
           const row=document.querySelector('.task')
+          const short=document.querySelectorAll('.task')[1]
+          const edit=short.querySelector('.edit')
+          const range=document.createRange()
+          range.selectNodeContents(edit)
+          const end=range.getClientRects()[0]
+          const hit=dx=>document.elementFromPoint(end.right+dx,end.top+end.height/2)
+          if(hit(8)!==edit||hit(14)!==short.querySelector('.name'))return false
+          hit(8).click()
+          if(short.classList.contains('done'))return false
+          hit(14).click()
+          if(!short.classList.contains('done'))return false
+          hit(14).click()
           const rect=sel=>row.querySelector(sel).getBoundingClientRect()
           const pos=()=>[rect('.star').left,rect('.star').top,rect('.name').width,rect('.name').height].join()
           if(!row.matches('.featured')||document.querySelectorAll('.featured').length!==1)return false

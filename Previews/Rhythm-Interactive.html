@@ -76,8 +76,9 @@ h2{font-size:15px}
 .task:hover .disc{border-color:var(--hit)}
 .check:hover .disc{transform:scale(1.1)}
 .done .disc{background:var(--hit);border-color:transparent}.done .disc svg{opacity:1}
-.name{padding:6px 0;line-height:22px;overflow-wrap:anywhere;white-space:pre-wrap}
-.edit{cursor:text;outline:0}.edit:focus{box-shadow:0 1px var(--hit)}
+.name{padding:6px 0;line-height:22px;overflow-wrap:anywhere;white-space:pre-wrap;overflow:clip}
+/* Extend the last inline fragment without consuming title width or covering the star. */
+.edit{cursor:text;outline:0;padding-right:10px;margin-right:-10px}.edit:focus{box-shadow:0 1px var(--hit)}
 .edit:empty{display:inline-block;min-width:1em;min-height:20px}
 .done .edit:not(:focus){color:#777;text-decoration:line-through}
 .meta{margin-left:4px;display:grid;grid-template-columns:24px 45px 51px;align-items:center}
