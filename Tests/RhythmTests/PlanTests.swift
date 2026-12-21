@@ -166,6 +166,10 @@ import WebKit
         for _ in 0..<40 where diary.calendarRows.isEmpty { try await Task.sleep(for:.milliseconds(100)) }
         XCTAssertEqual(reads,2)
         await diary.applyCalendar()
+        plan.tick()
+        for _ in 0..<30 where reads < 3 { try await Task.sleep(for:.milliseconds(50)) }
+        XCTAssertEqual(reads,3)
+        XCTAssertTrue(diary.calendarRows.isEmpty,"Unchanged fallback read should not requeue an import")
         diary.read(tomorrow)
         XCTAssertEqual(diary.entry.tasks.map(\.name),["10:30–12:30 SQUID的头"])
     }
@@ -315,6 +319,7 @@ import WebKit
           const row=document.querySelector('.task')
           const rect=sel=>row.querySelector(sel).getBoundingClientRect()
           const pos=()=>[rect('.star').left,rect('.star').top,rect('.name').width,rect('.name').height].join()
+          if(!row.matches('.featured')||document.querySelectorAll('.featured').length!==1)return false
           const before=pos()
           row.querySelector('.check').click()
           const star=row.querySelector('.star'),time=row.querySelector('.time')
@@ -373,6 +378,8 @@ import WebKit
             (()=>{
               const b=document.getElementById('\(id)'),r=b.getBoundingClientRect()
               const ok=b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+              window.originalPage=document.getElementById('page')
+              window.oldRevision=native.revision
               b.click()
               return ok
             })()
@@ -380,6 +387,19 @@ import WebKit
             XCTAssertEqual(hit as? Bool,true,id)
             for _ in 0..<50 where diary.date == date { try await Task.sleep(for:.milliseconds(20)) }
             XCTAssertTrue(calendar.isDate(diary.date,inSameDayAs:target),id)
+            let key = diary.week.iso(diary.index)
+            diary.drafts[key] = ("目标日草稿","Sup")
+            board.updateView(web,bridge:bridge)
+            let kept = try await web.evaluateJavaScript("""
+            (()=>{
+              window.webkit.messageHandlers.rhythm.postMessage({revision:window.oldRevision,action:'note',text:'过期消息'})
+              return window.originalPage===$('page') && iso(day)==='\(key)' &&
+                     draft.value==='目标日草稿' && data().kind==='Sup' && note.value===native.note
+            })()
+            """)
+            XCTAssertEqual(kept as? Bool,true,id)
+            try await Task.sleep(for:.milliseconds(50))
+            XCTAssertNotEqual(diary.entry.actual,"过期消息")
         }
     }
 

@@ -92,7 +92,7 @@ private actor CalendarReader {
     private weak var diary: Diary?
     private var pending: Task<Void,Never>?
     private var observer: NSObjectProtocol?
-    private var last = Date.distantPast
+    private var lastRows: [[String:String]]?
     private var busy = false
     private let preferences: UserDefaults
     private let authorization: () -> EKAuthorizationStatus
@@ -150,6 +150,8 @@ private actor CalendarReader {
 
     private func enable(_ value: Bool) {
         pending?.cancel()
+        pending = nil
+        lastRows = nil
         if let observer { notifications.removeObserver(observer) }
         observer = nil
         diary?.calendarRows = []
@@ -165,24 +167,26 @@ private actor CalendarReader {
 
     func tick() {
         restoreIfRequested()
-        if Date().timeIntervalSince(last) >= 900 && pending == nil { refresh() }
+        // Desktop calls tick once a minute, including when EventKit missed a change.
+        if pending == nil { refresh() }
     }
 
     private func refresh() {
         guard diary?.calendarEnabled == true else { return }
-        diary?.calendarRows = []
         pending?.cancel()
         pending = Task { [weak self] in
-            do { try await Task.sleep(for:.seconds(2)) } catch { return }
+            do { try await Task.sleep(for:.milliseconds(500)) } catch { return }
             guard let self else { return }
             defer { if !Task.isCancelled { pending = nil } }
             let status = authorization()
             guard status == .fullAccess else { pauseForPermission(status); return }
             let events = await readEvents()
             guard !Task.isCancelled else { return }
-            last = Date()
             let today = Week.calendar.startOfDay(for:Date())
-            diary?.receiveCalendar(events.flatMap { $0.rows(from:today) })
+            let rows = events.flatMap { $0.rows(from:today) }
+            guard rows != lastRows || diary?.calendarMessage.isEmpty == false else { return }
+            lastRows = rows
+            diary?.receiveCalendar(rows)
         }
     }
 }

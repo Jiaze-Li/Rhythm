@@ -5,7 +5,7 @@ struct DesktopCard: View {
     var body: some View {
         Group {
             if diary.snapshot != nil, let html = TaskBoard.html {
-                TaskBoard(diary:diary,html:html).id(diary.revision)
+                TaskBoard(diary:diary,html:html).id(diary.webIdentity)
                     .disabled(diary.navigating)
             } else {
                 VStack(alignment:.leading,spacing:14) {

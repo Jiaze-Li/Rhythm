@@ -185,7 +185,8 @@ struct TaskBoard: NSViewRepresentable {
     @MainActor final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         weak var diary: Diary?
         weak var dragSurface: CardDragSurface?
-        let revision: UUID
+        var revision: UUID
+        var ready = false
         init(_ diary: Diary) {
             self.diary = diary
             revision = diary.revision
@@ -194,13 +195,18 @@ struct TaskBoard: NSViewRepresentable {
                      decisionHandler: @escaping (WKNavigationActionPolicy)->Void) {
             decisionHandler(action.request.url?.absoluteString == "about:blank" ? .allow : .cancel)
         }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            ready = true
+            if let diary { TaskBoard(diary:diary,html:"").updateView(webView,bridge:self) }
+        }
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
             guard let diary, revision == diary.revision else { return }
             diary.revision = UUID()
+            diary.webIdentity = UUID()
         }
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard message.frameInfo.isMainFrame, let diary, revision == diary.revision,
-                  let body = message.body as? [String:Any] else { return }
+                  let body = message.body as? [String:Any], body["revision"] as? String == revision.uuidString else { return }
             if let action = body["action"] as? String {
                 switch action {
                 case "layout":
@@ -262,13 +268,11 @@ struct TaskBoard: NSViewRepresentable {
     func makeNSView(context: Context) -> WKWebView {
         makeView(context.coordinator)
     }
-    func makeView(_ bridge: Bridge) -> WKWebView {
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        config.userContentController.add(bridge,name:"rhythm")
+    private func pageInfo() -> [String:Any] {
         let date = diary.week.iso(diary.index)
         let draft = diary.drafts[date]
-        let info: [String:Any] = [
+        return [
+            "revision":diary.revision.uuidString,
             "date":date, "types":diary.weekTypes, "note":diary.entry.actual,
             "canPick":FocusPicker.available,
             "aliases":diary.book.aliases,
@@ -279,7 +283,12 @@ struct TaskBoard: NSViewRepresentable {
             "sound":!UserDefaults.standard.bool(forKey:"mute"),
             "tasks":try! JSONSerialization.jsonObject(with:JSONEncoder().encode(diary.entry.tasks))
         ]
-        let data = try! JSONSerialization.data(withJSONObject:info).base64EncodedString()
+    }
+    func makeView(_ bridge: Bridge) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.userContentController.add(bridge,name:"rhythm")
+        let data = try! JSONSerialization.data(withJSONObject:pageInfo()).base64EncodedString()
         let script = """
         window.rhythmInitial=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('\(data)'),c=>c.charCodeAt(0))))
         """
@@ -294,7 +303,17 @@ struct TaskBoard: NSViewRepresentable {
         return view
     }
     func updateNSView(_ view: WKWebView,context: Context) {
-        guard context.coordinator.revision == diary.revision else { return }
+        updateView(view,bridge:context.coordinator)
+    }
+    func updateView(_ view: WKWebView,bridge: Bridge) {
+        guard bridge.ready else { return }
+        if bridge.revision != diary.revision {
+            let revision = diary.revision
+            bridge.revision = revision
+            view.callAsyncJavaScript("window.rhythmPage(info)",arguments:["info":pageInfo()],in:nil,in:.page) { [weak diary] result in
+                if case .failure = result, diary?.revision == revision { diary?.webIdentity = UUID() }
+            }
+        }
         let status = diary.error.isEmpty ? (diary.needsSave ? "正在保存…" : "自动保存") : "未保存"
         view.callAsyncJavaScript("window.rhythmStatus?.(state,problem,calendarInfo)",
             arguments:["state":status,"problem":[diary.error,diary.syncNotice,diary.openNotice].first { !$0.isEmpty } ?? "","calendarInfo":diary.calendarInfo],

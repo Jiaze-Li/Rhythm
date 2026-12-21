@@ -57,6 +57,7 @@ import SwiftUI
     }
     var fitDesktop: (CGFloat) -> Void = { _ in }
     var showDesktop: () -> Void = {}
+    @Published var webIdentity = UUID()
     @Published var revision = UUID()
     func receiveTasks(_ rows: [Any]) throws {
         let items = try JSONDecoder().decode([PlanItem].self,from:JSONSerialization.data(withJSONObject:rows))
