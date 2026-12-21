@@ -419,6 +419,16 @@ import WebKit
           const names=['PPMS2','SQUID','XAFS','PPMS2','EBL','项目讨论','PPMS2']
           names.forEach((v,i)=>data(shift(monday(day),i)).focus=v)
           calendar()
+          const selected=document.querySelector('.day[aria-pressed=true]')
+          const other=shift(day,day.getDay()===0?-1:1)
+          for(const date of [day,other,shift(day,7)]){
+            markToday(date)
+            const marked=document.querySelectorAll('.day[aria-current=date]')
+            const expected=iso(monday(date))===iso(monday(day))
+            if(marked.length!==(expected?1:0)||selected.getAttribute('aria-pressed')!=='true')return false
+            if(expected&&(marked[0].dataset.date!==iso(date)||getComputedStyle(marked[0].firstChild).boxShadow==='none'))return false
+          }
+          markToday()
           const labels=[...document.querySelectorAll('.day small')]
           const sizes=labels.map(el=>{
             const w=el.getBoundingClientRect().width

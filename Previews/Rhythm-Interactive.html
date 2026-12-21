@@ -44,6 +44,8 @@ header{white-space:nowrap}
 .Core{color:var(--core)}.Sup{color:var(--sup)}.Rest{color:var(--rest)}
 .day span{width:28px;height:28px;border-radius:50%;display:grid;place-items:center}
 .day[aria-pressed=true] span{background:currentColor}
+.day[aria-current=date] span{box-shadow:inset 0 0 0 1.8px #009988}
+.day[aria-current=date][aria-pressed=true] span{box-shadow:0 0 0 1.5px white,0 0 0 3px #009988;transform:scale(.88)}
 .day small{max-width:calc(100% - 2px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #priority{flex:1;min-width:0;margin:0 9px;padding-left:9px;border-left:1px solid var(--line);font-size:14px;text-overflow:ellipsis}
 #suggestions{font-size:12px;color:#78420c}
@@ -618,6 +620,15 @@ function types(b,d){
  if(native)post({action:'type',day:(d.getDay()+6)%7,type:t})
  commit()},t||'clear',data(d).type===t]),true)
 }
+function markToday(now=new Date()){
+ const today=iso(now)
+ for(const b of $('days').children){
+  if(b.dataset.date===today)b.setAttribute('aria-current','date')
+  else b.removeAttribute('aria-current')
+ }
+}
+setInterval(markToday,60000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)markToday()})
 function calendar(){
  $('date').textContent=pretty(day);$('weekday').textContent=weekday(day)
  const days=$('days');days.replaceChildren()
@@ -625,6 +636,7 @@ function calendar(){
   const d=shift(monday(day),i),type=data(d).type
   const b=document.createElement('button')
   b.className='day'
+  b.dataset.date=iso(d)
   b.innerHTML='<span><b>'+d.getDate()+'</b></span><small></small>'
   const label=b.querySelector('small')
   label.className=type
@@ -644,6 +656,7 @@ function calendar(){
   b.onkeydown=e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();types(b,d)}}
   days.append(b)
  }
+ markToday()
  const wide=[...days.querySelectorAll('small')].filter(el=>el.scrollWidth>el.clientWidth)
  for(const el of wide)el.classList.add('compact')
 }
