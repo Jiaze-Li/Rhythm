@@ -30,8 +30,9 @@ import SwiftUI
                 labels[date,default:[]].append(title)
             }
         }
-        dayLabels = labels
+        if dayLabels != labels { dayLabels = labels }
         calendarRows = rows.filter { $0["allDay"] != "true" }
+        if !calendarRows.isEmpty { calendarWake?.yield(()) }
     }
     var typing = false
     @Published var calendarEnabled = false
@@ -132,12 +133,22 @@ import SwiftUI
             self.error = error.localizedDescription
         }
     }
+    private var calendarWake: AsyncStream<Void>.Continuation?
     func monitorWeek(whileEditing: @escaping @MainActor () -> Bool) {
         monitoring?.cancel()
+        let (changes,wake) = AsyncStream<Void>.makeStream(bufferingPolicy:.bufferingNewest(1))
+        calendarWake = wake
+        // One consumer serializes EventKit notifications with periodic Obsidian checks.
         monitoring = Task { [weak self] in
-            while !Task.isCancelled {
-                do { try await Task.sleep(for:.seconds(3)) } catch { return }
-                guard let self else { return }
+            let timer = Task {
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for:.seconds(3)) } catch { return }
+                    wake.yield(())
+                }
+            }
+            defer { timer.cancel() }
+            for await _ in changes {
+                guard let self, !Task.isCancelled else { return }
                 if !whileEditing() { await self.applyCalendar() }
                 await self.checkWeek(whileEditing:whileEditing)
             }

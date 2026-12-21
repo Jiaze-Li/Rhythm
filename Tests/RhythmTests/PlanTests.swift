@@ -4,13 +4,16 @@ import WebKit
 @testable import Rhythm
 
 @MainActor final class PlanTests: XCTestCase {
-    func fixture() throws -> Diary {
+    func fixture() throws -> Diary { try calendarFixture().0 }
+
+    func calendarFixture() throws -> (Diary,Store) {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         addTeardownBlock { try? FileManager.default.removeItem(at: home) }
         try FileManager.default.createDirectory(at:home.appendingPathComponent("Downloads/PhD/01 Daily"),withIntermediateDirectories:true)
         let diary = Diary(home:home)
         diary.read(Date())
-        return diary
+        return (diary,Store(root:home.appendingPathComponent("Downloads/PhD/01 Daily"),
+                            backups:home.appendingPathComponent("Library/Application Support/Rhythm/Backups")))
     }
 
     func testHiddenDesktopWindowAndLayerSwitch() async throws {
@@ -274,6 +277,60 @@ import WebKit
         XCTAssertTrue(diary.entry.tasks.isEmpty)
         diary.read(next)
         XCTAssertEqual(diary.entry.tasks.map(\.name),["08:30–24:00 PPMS2"])
+    }
+
+    func testEventDrivenScheduleChanges() async throws {
+        let (diary,store) = try calendarFixture()
+        diary.calendarEnabled = true
+        let date = diary.week.iso(diary.index)
+        var row = ["event":"meeting","date":date,"name":"14:00–15:55 例会","label":"例会"]
+        try await store.importBookings([row]) { $0.first?.id }
+        let file = store.backups.deletingLastPathComponent().appendingPathComponent("CalendarImports.json")
+        let ids = try XCTUnwrap(try JSONSerialization.jsonObject(with:Data(contentsOf:file)) as? [String:Any])
+        try JSONEncoder().encode(ids.mapValues { _ in date }).write(to:file)
+        diary.read(diary.date)
+        diary.monitorWeek { false }
+        row["name"] = "14:00–15:55 项目例会"
+        row["label"] = "项目例会"
+        diary.receiveCalendar([row])
+        for _ in 0..<80 where diary.entry.focus != "项目例会" { try await Task.sleep(for:.milliseconds(20)) }
+        XCTAssertEqual(diary.entry.focus,"项目例会")
+        XCTAssertEqual(diary.entry.tasks.map(\.name),["14:00–15:55 项目例会"])
+        row["name"] = "15:00–16:55 项目例会"
+        try await store.importBookings([row])
+        diary.read(diary.date)
+        XCTAssertEqual(diary.entry.tasks.map(\.name),["15:00–16:55 项目例会"])
+        XCTAssertEqual(diary.entry.tasks.first?.starred,true)
+        diary.entry.tasks[0].name = "手动标题"
+        let saved = await diary.flush()
+        XCTAssertTrue(saved)
+        row["name"] = "16:00–17:55 项目例会"
+        try await store.importBookings([row])
+        diary.read(diary.date)
+        XCTAssertEqual(diary.entry.tasks.map(\.name),["手动标题"])
+    }
+
+    func testRescheduleAcrossDaysAndWeeks() async throws {
+        let (_,store) = try calendarFixture()
+        let week = Week(Week.calendar.date(from:DateComponents(year:2026,month:12,day:24))!)
+        let next = Week(week.day(7))
+        let now = week.day(3)
+        var row = ["event":"move","date":week.iso(3),"name":"09:00–10:00 实验","label":"实验"]
+        try await store.importBookings([row],now:now) { $0.first?.id }
+        row["date"] = week.iso(5)
+        try await store.importBookings([row],now:now)
+        let moved = try store.load(week).note.entries
+        XCTAssertTrue(moved[3].tasks.isEmpty)
+        XCTAssertEqual(moved[3].focus,"")
+        XCTAssertEqual(moved[5].focus,"实验")
+        row["date"] = next.iso(0)
+        row["name"] = "12:00–13:00 实验"
+        try await store.importBookings([row],now:now)
+        try await store.importBookings([row],now:now)
+        XCTAssertTrue(try store.load(week).note.entries[5].tasks.isEmpty)
+        let target = try store.load(next).note.entries[0]
+        XCTAssertEqual(target.tasks.map(\.name),["12:00–13:00 实验"])
+        XCTAssertEqual(target.tasks.first?.starred,true)
     }
 
     func testAllDayKeepsManualChoices() async throws {
@@ -570,6 +627,17 @@ import WebKit
         true
         """)
 
+        let toggled = try await web.evaluateJavaScript("""
+        (()=>{
+          draft.value='保留草稿'
+          draft.dispatchEvent(new Event('input'))
+          kind.click()
+          if(kind.textContent!=='Sup'||!popup.hidden||kind.querySelector('svg'))return false
+          kind.click()
+          return kind.textContent==='Core'&&popup.hidden&&draft.value==='保留草稿'&&tasks.length===0
+        })()
+        """)
+        XCTAssertEqual(toggled as? Bool,true)
         _ = try await web.evaluateJavaScript("""
         document.querySelector('.composer input').dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',cancelable:true}))
         document.querySelector('.composer input').value='验证 <b>中文</b> 🍊'

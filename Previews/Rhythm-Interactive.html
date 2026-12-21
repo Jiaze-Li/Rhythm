@@ -65,9 +65,9 @@ h2{font-size:15px}
 .beat{position:absolute;width:21px;height:21px;right:0;top:-10px;color:var(--hit);opacity:0}
 .task{position:relative;isolation:isolate;cursor:pointer;display:grid;align-items:center;grid-template-columns:36px minmax(0,1fr) auto;min-height:34px;border-radius:9px;margin:0 -8px}
 .task:hover{background:#fafaf9}
-.task.featured{background:#fff3cd;box-shadow:inset 0 0 0 1px #e7aa3038}
-.task.featured:hover{background:#ffedb3}
-.task.featured.done{background:#fffaeb}
+.task.featured{--wash:#fff5df;background:linear-gradient(100deg,var(--wash),#fff9ec 55%,transparent 98%)}
+.task.featured:hover{--wash:#ffefcf;background-color:#fffbf3}
+.task.featured.done{--wash:#fffaf0;background-image:linear-gradient(100deg,var(--wash),transparent 80%)}
 .panel{overflow-x:clip}
 .check{height:34px;width:36px}
 .check:hover{background:none}
@@ -98,8 +98,8 @@ h2{font-size:15px}
 .composer input{flex:1;outline:none}
 .composer:has(input:not(:placeholder-shown)) button:first-child{color:var(--hit)}
 .composer button:first-child{width:36px;height:34px;color:#575d60;font-size:22px}
-#kind{gap:4px;padding-left:6px}
-#kind svg{width:13px}
+#kind{width:54px;padding-right:12px}
+@media(hover:none){#kind{padding-right:14px}}
 .memo{border-top:1px solid var(--line);padding-top:6px;align-items:flex-start;gap:7px}
 .memo>button{flex:none;height:27px;width:23px;margin-left:-2px}
 #note{flex:1;line-height:23px;resize:none;outline:0;padding:2px 0 3px;overflow-y:auto;max-height:max(120px,38vh);display:block}
@@ -682,15 +682,20 @@ paper.onclose=()=>{fitNote();note.focus()}
 window.onresize=()=>{closeMenu();fitNote()}
 function choose(t){
  data().kind=t;kind.className=t
- kind.innerHTML=t+'<svg viewBox="0 0 16 16"><path d="m3 6 5 5 5-5"/></svg>'
+ kind.textContent=t
+ kind.setAttribute('aria-label','新任务分类 '+t+'，点击切换为 '+(t==='Core'?'Sup':'Core'))
 }
-kind.onclick=()=>menu(kind,['Core','Sup'].map(t=>[t,()=>{choose(t);commit();draft.focus()},t,t===data().kind]))
+function toggleKind(){
+ choose(data().kind==='Core'?'Sup':'Core')
+ commit()
+}
+kind.onclick=()=>{toggleKind();draft.focus({preventScroll:true})}
 draft.oninput=()=>{data().draft=draft.value;commit()}
 draft.onkeydown=e=>{
  if(e.isComposing||e.keyCode===229)return
  if(e.key==='Tab'&&!e.shiftKey&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
   e.preventDefault()
-  if(!e.repeat){choose(data().kind==='Core'?'Sup':'Core');commit()}
+  if(!e.repeat)toggleKind()
  }
  if(e.key==='Escape'){draft.value='';draft.oninput();draft.blur()}
 }
