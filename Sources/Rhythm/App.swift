@@ -5,12 +5,12 @@ import SwiftUI
 @MainActor final class Diary: ObservableObject {
     private let store: Store
     let calendarPlan = CalendarPlan()
-    @Published var calendarRows = [[String:String]]()
+    var calendarRows = [[String:String]]()
+    var typing = false
     @Published var calendarEnabled = false
     @Published var calendarMessage = ""
     var calendarInfo: [String:Any] {
-        ["enabled":calendarEnabled,"message":calendarMessage,
-         "rows":calendarRows.filter { $0["date"] == week.iso(index) }]
+        ["enabled":calendarEnabled,"message":calendarMessage]
     }
     @Published var planHeight: CGFloat = 222
     @Published var onDesktop = UserDefaults.standard.object(forKey:"onDesktop") as? Bool ?? true
@@ -42,6 +42,9 @@ import SwiftUI
     @Published var date = Date()
     private var delay: Task<Void, Never>?
     private var writer: Task<Bool, Never>?
+    private var monitoring: Task<Void,Never>?
+    @Published var syncNotice = ""
+    @Published var openNotice = ""
     @Published private(set) var saving = false
     @Published private(set) var navigating = false
     @Published var entry = Entry() {
@@ -81,10 +84,13 @@ import SwiftUI
     }
     func read(_ target: Date) {
         delay?.cancel()
+        typing = false
         revision = UUID()
         otherTypes = [:]
         date = target
         error = ""
+        syncNotice = ""
+        openNotice = ""
         saved = false
         do {
             let value = try store.load(week)
@@ -95,6 +101,88 @@ import SwiftUI
             entry = Entry()
             self.error = error.localizedDescription
         }
+    }
+    func monitorWeek(whileEditing: @escaping @MainActor () -> Bool) {
+        monitoring?.cancel()
+        monitoring = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for:.seconds(3)) } catch { return }
+                guard let self else { return }
+                if !whileEditing() { await self.applyCalendar() }
+                await self.checkWeek(whileEditing:whileEditing)
+            }
+        }
+    }
+
+    func applyCalendar() async {
+        guard calendarEnabled, !calendarRows.isEmpty, !needsSave, !navigating, !confirm,
+              snapshot != nil, syncNotice.isEmpty else { return }
+        let rows = calendarRows, destination = store
+        calendarRows = []
+        do {
+            try await Task.detached(priority:.utility) { try destination.importBookings(rows) }.value
+            if calendarEnabled { calendarMessage = "" }
+        } catch {
+            if calendarEnabled { calendarMessage = "日历写入未完成，已有计划已保留。下次同步将重试。" }
+        }
+    }
+
+    func checkWeek(whileEditing: @MainActor () -> Bool = { false }) async {
+        guard !navigating, !saving, !confirm, !whileEditing() else { return }
+        let base = snapshot, current = week, destination = store, token = revision
+        // Obsidian may atomically replace or move a note. Never keep a descriptor
+        // pinned to the previous inode, and only parse after a content change.
+        let result = await Task.detached(priority:.utility) { () -> Result<Snapshot?,Error> in
+            Result {
+                if let base, let bytes = base.original, (try? Data(contentsOf:base.url)) == bytes { return nil }
+                return try destination.load(current)
+            }
+        }.value
+        guard !Task.isCancelled, token == revision, !navigating, !saving, !confirm,
+              snapshot?.original == base?.original, !whileEditing() else { return }
+        do {
+            guard let latest = try result.get() else {
+                if !syncNotice.isEmpty { syncNotice = "" }
+                return
+            }
+            if base?.original != nil && latest.original == nil {
+                syncNotice = "未找到原周记，暂时保留卡片内容。"
+                return
+            }
+            if !syncNotice.isEmpty { syncNotice = "" }
+            guard base == nil || latest.url != base?.url || latest.original != base?.original else { return }
+            guard !dirty else {
+                syncNotice = "周记在别处已修改，已保留本地草稿。"
+                return
+            }
+            revision = UUID()
+            otherTypes = [:]
+            snapshot = latest
+            entry = latest.note.entries[index]
+            error = ""
+            openNotice = ""
+        } catch {
+            syncNotice = "暂时无法读取周记，稍后自动重试。"
+        }
+    }
+
+    func obsidianURL() -> URL? {
+        let vault = store.root.deletingLastPathComponent().lastPathComponent
+        let pair: (String,String)
+        if let base = snapshot, FileManager.default.fileExists(atPath:base.url.path) {
+            pair = ("path",base.url.path)
+        } else { pair = ("vault",vault) }
+        let safe = CharacterSet.alphanumerics.union(CharacterSet(charactersIn:"-_.~"))
+        guard let encoded = pair.1.addingPercentEncoding(withAllowedCharacters:safe) else { return nil }
+        return URL(string:"obsidian://open?\(pair.0)=\(encoded)")
+    }
+
+    func openObsidian() async {
+        let token = revision
+        openNotice = ""
+        if needsSave { _ = await flush() }
+        guard token == revision, let url = obsidianURL() else { return }
+        if !NSWorkspace.shared.open(url) { openNotice = "无法打开 Obsidian，请检查应用是否已安装。" }
     }
     func navigate(_ target: Date?) {
         guard !navigating else { return }

@@ -18,9 +18,20 @@ header,.status,nav,.composer,.memo,footer{display:flex;align-items:center}
 h1,h2{margin:0;font-weight:650}
 h1{font-size:20px;letter-spacing:-.65px}
 #weekday{margin-left:9px;font-size:14px}
-nav{margin-left:auto;gap:1px}
+nav{margin-left:auto;gap:0}
 nav button{height:32px;min-width:30px;font-size:14px;font-weight:550}
-#today{padding:0 5px}
+#today{padding:0 4px}
+header{white-space:nowrap}
+#tools{display:flex;gap:1px;margin-left:4px;padding-left:4px;border-left:1px solid var(--line)}
+#tools button{width:28px;height:28px;min-width:0;color:#474b50}
+#tools svg{width:17px;height:17px}
+#tools button[aria-pressed=false]{color:#81878c}
+#tools #cal[aria-pressed=true]{color:var(--hit);background:#e9f6f2}
+#tools #obsidian{color:#7355b8}
+#pick,#undo{color:var(--hit);width:25px;height:23px}
+#pick svg,#undo svg{width:16px;height:16px}
+#pick:disabled{opacity:.5}
+@media(max-width:345px){#tools button{width:24px}#weekday{display:none}}
 #days{display:grid;grid-template-columns:repeat(7,1fr);margin:4px -7px 7px}
 .day{height:46px;flex-direction:column;position:relative;user-select:none;-webkit-touch-callout:none;font-size:16px;font-weight:620;font-variant-numeric:tabular-nums}
 .day small{font-size:12.5px;line-height:17px;font-weight:600}
@@ -30,7 +41,6 @@ nav button{height:32px;min-width:30px;font-size:14px;font-weight:550}
 .day[aria-pressed=true] span{background:currentColor}
 .day small{max-width:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #priority{flex:1;min-width:0;margin:0 9px;padding-left:9px;border-left:1px solid var(--line);font-size:14px;text-overflow:ellipsis}
-#suggestions button{display:flex;width:100%;justify-content:start;min-height:30px;font-size:14px;color:var(--hit)}
 #suggestions{font-size:12px;color:#78420c}
 .day[aria-pressed=true] b{color:white}
 .day b{font-weight:inherit}
@@ -134,7 +144,9 @@ body.embedded{padding:0;background:white;scrollbar-width:thin}
 <symbol id="blank" viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></symbol>
 <symbol id="check" viewBox="0 0 24 24"><path stroke-width="3" d="M5 12l5 5 9-11"/></symbol>
 <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6H6"/></symbol>
-<symbol id="dots" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path stroke-width="2.8" d="M8 12h.01m4 0h.01m4 0h.01"/></symbol>
+<symbol id="calIcon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/></symbol>
+<symbol id="gem" viewBox="0 0 24 24"><path d="M3 16 6 6l8-4 6 7-2 9-7 4Z" fill="currentColor" stroke-width="1.3"/><path d="m14 3-4 8 1 10m-1-10 9-2" stroke="white" opacity=".7" stroke-width="1.4"/></symbol>
+<symbol id="spark" viewBox="0 0 24 24"><path d="M10 3q1 9 8 10-7 1-8 9-1-8-8-9 7-1 8-10ZM19 2v6m-3-3h6"/></symbol>
 <symbol id="switch" viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></symbol>
 <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
 <symbol id="reset" viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8 8 0 1 1 1.5 6"/></symbol>
@@ -148,10 +160,14 @@ body.embedded{padding:0;background:white;scrollbar-width:thin}
 <button id="prev" aria-label="上一周" title="上一周"><svg><path d="M12 3L6 9l6 6"/></svg></button>
 <button id="today">今天</button>
 <button id="next" aria-label="下一周" title="下一周"><svg><path d="M6 3l6 6-6 6"/></svg></button>
-<button id="more" aria-label="更多" aria-haspopup="menu"><svg><use href="#dots"/></svg></button>
+<div id="tools" role="group" aria-label="快速操作">
+<button id="sound" aria-label="音效"></button>
+<button id="cal" aria-label="日历自动写入"><svg><use href="#calIcon"/></svg></button>
+<button id="obsidian" aria-label="在 Obsidian 中打开" title="在 Obsidian 中打开"><svg><use href="#gem"/></svg></button>
+</div>
 </nav></header>
 <div id="days" aria-label="一周日期"></div>
-<div class="status"><h2>计划</h2><input id="priority" placeholder="今日重点" aria-label="Main focus"><span class="score" aria-live="polite"></span><div class="track"><div class="fill"></div></div></div>
+<div class="status"><h2>计划</h2><input id="priority" placeholder="今日重点" aria-label="Main focus"><button id="undo" hidden title="撤销删除 ⌘Z" aria-label="撤销删除"><svg><use href="#reset"/></svg></button><button id="pick" hidden title="帮我选重点" aria-label="帮我选重点"><svg><use href="#spark"/></svg></button><span class="score" aria-live="polite"></span><div class="track"><div class="fill"></div></div></div>
 <div class="list"></div>
 <div id="suggestions"></div>
 <form class="composer"><button aria-label="添加任务">＋</button><input placeholder="添加任务" aria-label="添加任务" autocomplete="off" title="Tab 切换分类，回车添加"><button id="kind" type="button" aria-label="新任务分类"></button></form>
@@ -196,7 +212,7 @@ if(native){
   $('legacy').textContent+='\n请检查周记中的 Core 和 Supportive 分区。'
  }
  window.rhythmStatus=(state,problem,info)=>{
-  if(info){native.calendar=info;suggestions()}
+  if(info){native.calendar=info;tools();suggestions()}
   saveStatus=state
   $('warning').textContent=problem
   $('warning').hidden=!problem
@@ -216,6 +232,7 @@ function currentChoice(){return JSON.stringify([tasks,data().focus])}
 window.receiveFocus=id=>{
  const valid=choosing===currentChoice()
  choosing=null
+ tools()
  $('priority').placeholder='今日重点'
  if(!valid)return
  const t=tasks.find(x=>!x.done&&x.id.toUpperCase()===id)
@@ -384,6 +401,7 @@ function stageFor(done,total){
 }
 
  function progress(){
+  tools()
   const count=tasks.filter(t=>t.done).length,all=count>0&&count===tasks.length
   {
    section.dataset.stage=stageFor(count,tasks.length)
@@ -503,6 +521,7 @@ function stageFor(done,total){
     tasks.splice(index,0,t);draw()
    })
    if(deleted.length>50)deleted.shift()
+   tools()
   }
   sync()
   return row
@@ -642,28 +661,12 @@ $('priority').oninput=()=>{
  calendar();commit()
 }
 function suggestions(){
- if(!native)return
- const box=$('suggestions')
- box.textContent=native.calendar.message
- if(!native.supported||!native.calendar.enabled)return
- const key=s=>s.trim().toUpperCase().replace(/[–—-]/g,'-').replace(/\s/g,'')
- for(const row of native.calendar.rows){
-  if(tasks.some(t=>[key(row.label),key(row.name)].includes(key(t.name))))continue
-  const b=document.createElement('button')
-  b.textContent='＋  '+row.name
-  b.title='从日历添加一条 Core 任务，空白时填入重点和日类型'
-  b.onclick=()=>{
-   if(!b.isConnected)return
-   const t={name:row.name,type:'Core',time:'',done:false}
-   identify(t);tasks.push(t)
-   if(!data().focus&&!tasks.some(x=>x.starred))selectStar(t)
-   if(!data().type){
-    data().type='Core';post({action:'type',day:(day.getDay()+6)%7,type:'Core'});calendar()
-   }
-   draw()
-  }
-  box.append(b)
- }
+ if(native)$('suggestions').textContent=native.calendar.message
+}
+if(native){
+ const editing=()=>post({action:'typing',active:document.activeElement.matches('input,textarea,[contenteditable]')||paper.open||picker.open})
+ document.addEventListener('focusin',editing)
+ document.addEventListener('focusout',()=>queueMicrotask(editing))
 }
 find('.composer').onsubmit=e=>{
  e.preventDefault()
@@ -700,28 +703,40 @@ function jump(d){
 $('prev').onclick=()=>jump(shift(day,-7))
 $('next').onclick=()=>jump(shift(day,7))
 $('today').onclick=()=>jump(new Date())
-$('more').onclick=()=>{
- const actions=[[sound?'关闭音效':'开启音效',()=>{sound=db.sound=!sound;commit();play([660,880])}]]
- if(deleted.length)actions.push(['撤销删除',undo])
- if(native){
-  if(native.canPick&&tasks.some(t=>!t.done)&&!choosing)actions.unshift(['帮我选重点',()=>{
-   choosing=currentChoice()
-   $('priority').placeholder='正在选择…'
-   post({action:'chooseFocus'})
-  }])
-  actions.push([native.calendar.enabled?'关闭日历建议':'开启日历建议',()=>post({action:'calendar'})],
-   ['重新读取周记',()=>post({action:'reload'})],
-   ['在访达中显示',()=>post({action:'reveal'})])
-  menu($('more'),actions)
-  return
- }
- actions.push(null,['导出当天 Markdown',()=>{
-  const lines=['# '+iso(day)+' '+data().type,'',...['Core','Sup'].flatMap(t=>['### '+(t==='Core'?t:'Supportive'),...tasks.filter(x=>x.type===t).map(x=>'- ['+(x.done?'x':' ')+'] '+x.name+(x.time?' ⏱ '+x.time:'')),'']),'### Notes',data().note]
-  const a=document.createElement('a')
-  a.download='Rhythm-'+iso(day)+'.md';a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/markdown'}))
-  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
- }])
- menu($('more'),actions)
+function tools(){
+ const enabled=native?native.calendar.enabled:!!db.calendar
+ if($('sound').getAttribute('aria-pressed')!==String(sound))$('sound').innerHTML=icon(sound?'audio':'mute')
+ $('sound').title=sound?'关闭音效':'开启音效'
+ $('sound').setAttribute('aria-pressed',sound)
+ $('cal').title=(enabled?'关闭':'开启')+'日历自动写入'+(native?'':'（预览）')
+ $('cal').setAttribute('aria-pressed',enabled)
+ $('undo').hidden=!deleted.length
+ $('pick').hidden=!native?.canPick||!tasks.some(t=>!t.done)
+ $('pick').disabled=!!choosing
+}
+$('sound').onclick=()=>{
+ sound=db.sound=!sound;commit();tools()
+ if(sound)play([660,880])
+}
+$('cal').onclick=()=>{
+ if(native)post({action:'calendar'})
+ else{db.calendar=!db.calendar;tools();commit()}
+}
+$('obsidian').onclick=()=>{
+ if(native){post({action:'obsidian'});return}
+ const lines=['# '+iso(day)+' '+data().type,'',...['Core','Sup'].flatMap(t=>['### '+(t==='Core'?t:'Supportive'),...tasks.filter(x=>x.type===t).map(x=>'- ['+(x.done?'x':' ')+'] '+x.name+(x.time?' ⏱ '+x.time:'')),'']),'### Notes',data().note]
+ const a=document.createElement('a')
+ a.download='Rhythm-'+iso(day)+'.md';a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/markdown'}))
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+if(!native)$('obsidian').title='样稿仅导出当天 Markdown'
+$('undo').onclick=undo
+$('pick').onclick=()=>{
+ if(!native||choosing)return
+ choosing=currentChoice()
+ $('priority').placeholder='正在选择…'
+ tools()
+ post({action:'chooseFocus'})
 }
 jump(day);commit()
 if(native){

@@ -32,6 +32,46 @@ import XCTest
         XCTAssertFalse(FileManager.default.fileExists(atPath: home.appendingPathComponent("Library/Application Support/Rhythm/Backups").path))
     }
 
+    func testExternalWeekAndObsidianLink() async throws {
+        let (home, diary) = try fixture()
+        XCTAssertEqual(diary.obsidianURL()?.absoluteString,"obsidian://open?vault=PhD")
+        let other = Diary(home:home)
+        other.read(diary.date)
+        other.entry.actual = "外部创建"
+        let first = await other.flush()
+        XCTAssertTrue(first)
+        diary.monitorWeek(whileEditing:{ false })
+        for _ in 0..<50 {
+            if diary.entry.actual == "外部创建" { break }
+            try await Task.sleep(for:.milliseconds(100))
+        }
+        XCTAssertEqual(diary.entry.actual,"外部创建")
+        let path = try XCTUnwrap(diary.snapshot?.url)
+        let url = try XCTUnwrap(diary.obsidianURL())
+        XCTAssertTrue(url.absoluteString.contains("%2F"))
+        XCTAssertEqual(URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems?.first?.value,path.path)
+        let revision = diary.revision
+        await diary.checkWeek()
+        XCTAssertEqual(revision,diary.revision)
+        other.entry.actual = "外部替换"
+        let second = await other.flush()
+        XCTAssertTrue(second)
+        await diary.checkWeek(whileEditing:{ true })
+        XCTAssertEqual(diary.entry.actual,"外部创建")
+        await diary.checkWeek()
+        XCTAssertEqual(diary.entry.actual,"外部替换")
+        other.entry.actual = "外部冲突"
+        let third = await other.flush()
+        XCTAssertTrue(third)
+        diary.entry.actual = "尚未保存"
+        await diary.checkWeek()
+        XCTAssertEqual(diary.entry.actual,"尚未保存")
+        XCTAssertFalse(diary.syncNotice.isEmpty)
+        let saved = await diary.flush()
+        XCTAssertFalse(saved)
+        XCTAssertTrue(try String(contentsOf:path,encoding:.utf8).contains("外部冲突"))
+    }
+
     func testSwitchImmediatelyFlushesOriginalDay() async throws {
         let (home, diary) = try fixture()
         let first = diary.date

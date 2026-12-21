@@ -49,7 +49,7 @@ struct Store {
         expected[day] = entry
         try parsed.retainIDs(from:expected)
         let data = Data(text.utf8)
-        let conflict = Problem("周记已在别处更改。草稿已保留，请复制后重新读取。")
+        let conflict = Problem("周记已在别处更改。草稿已保留，请先复制草稿，再切换日期处理冲突。")
         let latest = try load(base.week)
         guard latest.url.standardizedFileURL.path == base.url.standardizedFileURL.path, latest.original == base.original else { throw conflict }
         try fm.createDirectory(at:base.url.deletingLastPathComponent(),withIntermediateDirectories:true)

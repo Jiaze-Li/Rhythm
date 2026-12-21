@@ -148,6 +148,16 @@ import WebKit
         print("Model selected example", options.firstIndex { $0.id == id } ?? -1)
     }
 
+    func testCalendarClassificationOnDevice() async throws {
+        guard ProcessInfo.processInfo.environment["RHYTHM_TEST_MODEL"] == "1", FocusPicker.available else {
+            throw XCTSkip("Optional on-device inference")
+        }
+        let names = await FocusPicker.calendarLabels(["项目组会","生日"])
+        XCTAssertEqual(names.count,2)
+        XCTAssertFalse(names.first?.isEmpty ?? true)
+        XCTAssertEqual(names.last,"")
+    }
+
     func testStarSwitchAndUndo() async throws {
         let diary = try fixture()
         diary.entry.tasks = [PlanItem(name:"报告",type:"Core"),PlanItem(name:"组会",type:"Sup")]
@@ -175,60 +185,49 @@ import WebKit
         XCTAssertEqual(diary.entry.tasks.filter { $0.starred == true }.map(\.name),["组会"])
     }
 
-    func testCalendarSuggestionWithoutWindow() async throws {
+    func testAutomaticCalendarImportAndDeletion() async throws {
         let diary = try fixture()
+        let today = diary.date
+        let next = Week.calendar.date(byAdding:.day,value:1,to:today)!
+        let tomorrow = Week(next).iso((diary.index+1)%7)
+        let row = ["date":diary.week.iso(diary.index),"name":"14:30–16:15 EBL","label":"EBL","event":"fixture"]
+        let rows = [row,row,["date":tomorrow,"name":"08:30–24:00 PPMS2","label":"PPMS2"]]
+        diary.calendarRows = rows
+        await diary.applyCalendar()
+        XCTAssertNil(diary.snapshot?.original)
         diary.calendarEnabled = true
-        diary.calendarRows = [["date":diary.week.iso(diary.index),"name":"14:30–16:15 EBL","label":"EBL"]]
-        let board = TaskBoard(diary:diary,html:try XCTUnwrap(TaskBoard.html))
-        let bridge = board.makeCoordinator()
-        let web = board.makeView(bridge)
-        defer { TaskBoard.dismantleNSView(web,coordinator:bridge) }
-        for _ in 0..<100 {
-            if (try? await web.evaluateJavaScript("!!document.querySelector('#suggestions button')")) as? Bool == true { break }
-            try await Task.sleep(for:.milliseconds(40))
-        }
-        XCTAssertNil(web.window)
-        XCTAssertFalse(diary.dirty)
-        let left = try await web.evaluateJavaScript("""
-        document.querySelector('#suggestions button').click()
-        document.querySelectorAll('#suggestions button').length
-        """)
-        XCTAssertEqual(left as? Int,0)
-        try await Task.sleep(for:.milliseconds(100))
-        let ok = await diary.flush()
-        XCTAssertTrue(ok)
-        diary.read(diary.date)
+        await diary.applyCalendar()
+        await diary.checkWeek()
         XCTAssertEqual(diary.entry.tasks.map(\.name),["14:30–16:15 EBL"])
         XCTAssertEqual(diary.entry.focus,"EBL")
         XCTAssertEqual(diary.entry.tasks.first?.starred,true)
         XCTAssertEqual(diary.entry.type,"Core")
+        diary.entry.tasks = []
+        diary.entry.focus = ""
+        let ok = await diary.flush()
+        XCTAssertTrue(ok)
+        diary.calendarRows = rows
+        await diary.applyCalendar()
+        diary.read(today)
+        XCTAssertTrue(diary.entry.tasks.isEmpty)
+        diary.read(next)
+        XCTAssertEqual(diary.entry.tasks.map(\.name),["08:30–24:00 PPMS2"])
     }
 
     func testAllDayKeepsManualChoices() async throws {
         let diary = try fixture()
         diary.entry.focus = "整理报告"
         diary.entry.type = "Supportive"
+        diary.entry.tasks = [PlanItem(name:"记录",type:"Sup")]
         diary.calendarEnabled = true
         diary.calendarRows = [["date":diary.week.iso(diary.index),"name":"EBL","label":"EBL"]]
-        let board = TaskBoard(diary:diary,html:try XCTUnwrap(TaskBoard.html))
-        let bridge = board.makeCoordinator()
-        let web = board.makeView(bridge)
-        defer { TaskBoard.dismantleNSView(web,coordinator:bridge) }
-        for _ in 0..<100 {
-            if (try? await web.evaluateJavaScript("!!document.querySelector('#suggestions button')")) as? Bool == true { break }
-            try await Task.sleep(for:.milliseconds(40))
-        }
-        let left = try await web.evaluateJavaScript("""
-        document.querySelector('#suggestions button').click()
-        suggestions()
-        document.querySelectorAll('#suggestions button').length
-        """)
-        XCTAssertEqual(left as? Int,0)
-        try await Task.sleep(for:.milliseconds(100))
+        await diary.applyCalendar()
+        XCTAssertFalse(diary.calendarRows.isEmpty)
         let ok = await diary.flush()
         XCTAssertTrue(ok)
-        diary.read(diary.date)
-        XCTAssertEqual(diary.entry.tasks.map(\.name),["EBL"])
+        await diary.applyCalendar()
+        await diary.checkWeek()
+        XCTAssertEqual(diary.entry.tasks.map(\.name),["EBL","记录"])
         XCTAssertEqual(diary.entry.focus,"整理报告")
         XCTAssertEqual(diary.entry.type,"Supportive")
     }
@@ -263,9 +262,15 @@ import WebKit
           popup.querySelector('.clear').click()
           open(0)
           if(!popup.querySelector('.clear[aria-checked=true]'))return 'clear'
-          document.getElementById('more').click()
-          if(popup.classList.contains('day-picker')||/日类型|展开笔记|立即保存|退出|桌面层|普通窗口/.test(popup.textContent))return 'duplicates'
-          if(!popup.textContent.includes('音效')||!popup.textContent.includes('日历'))return 'missing'
+          closeMenu()
+          if(document.getElementById('more')||document.querySelectorAll('#tools button').length!==3)return 'toolbar'
+          for(const id of ['sound','cal','obsidian']){
+            const b=document.getElementById(id)
+            if(!b.querySelector('svg')||b.clientWidth<26||!b.title)return id
+          }
+          document.getElementById('date').textContent='12月28日'
+          const nav=document.querySelector('nav').getBoundingClientRect()
+          if(nav.left<132||nav.right>356||nav.left<document.getElementById('weekday').getBoundingClientRect().right)return 'header'
           return 'ok'
         })()
         """)

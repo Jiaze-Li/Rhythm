@@ -17,12 +17,13 @@ struct DesktopCard: View {
             if diary.snapshot != nil, let html = TaskBoard.html {
                 TaskBoard(diary:diary,html:html).id(diary.revision)
                     .disabled(diary.navigating)
-                    .overlay(alignment:.topLeading) { DragHandle().frame(width:160,height:40) }
+                    .overlay(alignment:.topLeading) { DragHandle().frame(width:132,height:40) }
             } else {
                 VStack(alignment:.leading,spacing:14) {
                     Text("Rhythm").font(.headline)
                     Text(diary.error.isEmpty ? "无法加载桌面卡片，请重新安装。" : diary.error)
-                    Button("重新读取周记") { diary.navigate(diary.date) }
+                    Text("周记恢复后会自动刷新。").font(.caption)
+                    Button("打开 Obsidian") { Task { await diary.openObsidian() } }
                 }.padding()
             }
         }

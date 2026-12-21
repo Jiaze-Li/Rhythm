@@ -120,6 +120,7 @@ final class CardWindow: NSWindow {
         diary.read(Date())
         diary.calendarPlan.start(diary)
         let w = makeCard(diary)
+        diary.monitorWeek { [weak diary,weak w] in w?.isKeyWindow == true && diary?.typing == true }
         w.center()
         w.setFrameAutosaveName("RhythmCardPosition")
         w.setContentSize(NSSize(width:356,height:w.frame.height))
@@ -193,7 +194,8 @@ struct TaskBoard: NSViewRepresentable {
                         diary.drafts[diary.week.iso(diary.index)] = (text,kind)
                     }
                 case "save": diary.save()
-                case "reload": diary.navigate(diary.date)
+                case "obsidian": Task { await diary.openObsidian() }
+                case "typing": diary.typing = body["active"] as? Bool ?? false
                 case "calendar": diary.calendarPlan.toggle()
                 case "chooseFocus":
                     guard let web = message.webView else { return }
@@ -206,10 +208,6 @@ struct TaskBoard: NSViewRepresentable {
                     }
                 case "focus":
                     if let text = body["text"] as? String { diary.entry.focus = text }
-                case "reveal":
-                    if let base = diary.snapshot, base.original != nil {
-                        NSWorkspace.shared.activateFileViewerSelecting([base.url])
-                    }
                 default: break
                 }
             } else if let height = body["height"] as? NSNumber {
@@ -257,7 +255,7 @@ struct TaskBoard: NSViewRepresentable {
         guard context.coordinator.revision == diary.revision else { return }
         let status = diary.error.isEmpty ? (diary.needsSave ? "正在保存…" : "自动保存") : "未保存"
         view.callAsyncJavaScript("window.rhythmStatus?.(state,problem,calendarInfo)",
-            arguments:["state":status,"problem":diary.error,"calendarInfo":diary.calendarInfo],
+            arguments:["state":status,"problem":[diary.error,diary.syncNotice,diary.openNotice].first { !$0.isEmpty } ?? "","calendarInfo":diary.calendarInfo],
             in:nil,in:.page,completionHandler:nil)
     }
     static func dismantleNSView(_ view: WKWebView,coordinator: Bridge) {

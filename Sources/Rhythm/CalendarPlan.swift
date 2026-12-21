@@ -6,6 +6,7 @@ struct Booking {
     let start: Date
     let end: Date
     var allDay = false
+    var eventID: String?
 
     static func label(_ title: String) -> String? {
         let s = title.uppercased()
@@ -25,7 +26,9 @@ struct Booking {
             String(format:"%02d:%02d",c.component(.hour,from:date),c.component(.minute,from:date))
         }
         let date = Week(day).iso((c.component(.weekday,from:day)+5)%7)
-        return ["date":date,"label":label,"name":allDay ? label : clock(start)+"–"+(end == tomorrow ? "24:00" : clock(end))+" "+label]
+        var row = ["date":date,"label":label,"name":allDay ? label : clock(start)+"–"+(end == tomorrow ? "24:00" : clock(end))+" "+label]
+        row["event"] = eventID
+        return row
     }
 }
 
@@ -44,7 +47,10 @@ private actor CalendarReader {
                   title.count <= 120, !title.contains(where:\.isNewline),
                   event.attendees?.contains(where:{ $0.isCurrentUser && $0.participantStatus == .declined }) != true,
                   title.range(of:#"(?i)^(cancelled|canceled|取消|已取消)"#,options:.regularExpression) == nil else { return nil }
-            return Booking(title:title,start:event.startDate,end:event.endDate,allDay:event.isAllDay)
+            let repeatKey = event.hasRecurrenceRules || event.isDetached
+                ? String((event.occurrenceDate ?? event.startDate).timeIntervalSince1970) : ""
+            return Booking(title:title,start:event.startDate,end:event.endDate,allDay:event.isAllDay,
+                           eventID:event.calendarItemIdentifier+"|"+repeatKey)
         }.sorted { $0.start < $1.start }
     }
 }
@@ -99,6 +105,7 @@ private actor CalendarReader {
 
     private func refresh() {
         guard diary?.calendarEnabled == true else { return }
+        diary?.calendarRows = []
         pending?.cancel()
         pending = Task { [weak self] in
             do { try await Task.sleep(for:.seconds(2)) } catch { return }
@@ -114,12 +121,12 @@ private actor CalendarReader {
             for e in events {
                 if let label = Booking.label(e.title), let row = e.suggestion(label), !results.contains(row) {
                     results.append(row)
-                } else if !agent.isEmpty, Booking.label(e.title) == nil, cache[e.title] == nil,
+                } else if (!agent.isEmpty || FocusPicker.available), Booking.label(e.title) == nil, cache[e.title] == nil,
                           !unknown.contains(e.title), unknown.count < 12 { unknown.append(e.title) }
             }
-            diary?.calendarRows = results
             if !unknown.isEmpty {
-                let labels = await LocalLabels.shared.classify(unknown,model:agent)
+                let labels = agent.isEmpty ? await FocusPicker.calendarLabels(unknown)
+                    : await LocalLabels.shared.classify(unknown,model:agent)
                 guard !Task.isCancelled else { return }
                 for (title,label) in zip(unknown,labels) { cache[title] = label }
             }
@@ -128,7 +135,7 @@ private actor CalendarReader {
                 if let label = cache[e.title], !label.isEmpty, let row = e.suggestion(label),
                    !results.contains(row) { results.append(row) }
             }
-            if diary?.calendarRows != results { diary?.calendarRows = results }
+            diary?.calendarRows = results
         }
     }
 }
