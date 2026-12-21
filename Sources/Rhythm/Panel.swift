@@ -1,15 +1,5 @@
 import SwiftUI
 
-// Only the non-interactive date title is a drag handle.
-private struct DragHandle: NSViewRepresentable {
-    final class Handle: NSView {
-        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-        override func mouseDown(with event: NSEvent) { window?.performDrag(with:event) }
-    }
-    func makeNSView(context: Context) -> NSView { Handle() }
-    func updateNSView(_ view: NSView, context: Context) {}
-}
-
 struct DesktopCard: View {
     @ObservedObject var diary: Diary
     var body: some View {
@@ -17,7 +7,6 @@ struct DesktopCard: View {
             if diary.snapshot != nil, let html = TaskBoard.html {
                 TaskBoard(diary:diary,html:html).id(diary.revision)
                     .disabled(diary.navigating)
-                    .overlay(alignment:.topLeading) { DragHandle().frame(width:132,height:40) }
             } else {
                 VStack(alignment:.leading,spacing:14) {
                     Text("Rhythm").font(.headline)

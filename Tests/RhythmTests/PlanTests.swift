@@ -387,6 +387,55 @@ import WebKit
         XCTAssertTrue(widths.hasPrefix("OK"),widths)
     }
 
+    func testAllDayAcrossCalendarsAndDates() throws {
+        let diary = try fixture()
+        let c = Week.calendar, today = Week.calendar.startOfDay(for:diary.date)
+        let end = c.date(byAdding:.day,value:1,to:today)!
+        let holiday = ["CHRISTMAS DAY","圣诞节","Christmas Day","Christmas Day"].map {
+            Booking(title:$0,start:today,end:end,allDay:true)
+        }
+        let travel = Booking(title:"出差",start:c.date(byAdding:.day,value:-1,to:today)!,
+                             end:c.date(byAdding:.day,value:1,to:end)!,allDay:true)
+        let timed = Booking(title:"圣诞节",start:today,end:end)
+        diary.receiveCalendar((holiday+[travel,timed]).flatMap { $0.rows(from:today) })
+        XCTAssertEqual(diary.dayLabels[diary.week.iso(diary.index)],["圣诞节","出差"])
+        XCTAssertEqual(diary.dayLabels.count,2)
+        XCTAssertEqual(diary.calendarRows.map { $0["name"] },["00:00–24:00 圣诞节"])
+    }
+
+    func testDragSurfaceLeavesControlsInteractive() async throws {
+        let diary = try fixture()
+        diary.entry.tasks = [PlanItem(name:"示例任务",type:"Core")]
+        let board = TaskBoard(diary:diary,html:try XCTUnwrap(TaskBoard.html))
+        let bridge = board.makeCoordinator()
+        let web = board.makeView(bridge)
+        defer { TaskBoard.dismantleNSView(web,coordinator:bridge) }
+        web.frame = NSRect(x:0,y:0,width:356,height:320)
+        let surface = try XCTUnwrap(bridge.dragSurface)
+        func draggable(_ x: CGFloat,_ y: CGFloat) -> Bool {
+            let point = surface.convert(NSPoint(x:x,y:y),to:web)
+            return web.hitTest(web.convert(point,to:web.superview)) === surface
+        }
+        for _ in 0..<70 {
+            if draggable(20,20) { break }
+            try await Task.sleep(for:.milliseconds(40))
+        }
+        XCTAssertTrue(draggable(20,20))
+        XCTAssertTrue(draggable(142,20))
+        XCTAssertTrue(draggable(265,5))
+        XCTAssertTrue(draggable(20,111))
+        XCTAssertTrue(draggable(180,300))
+        let result = try await web.evaluateJavaScript("""
+        Array.from(document.querySelectorAll('header button,.day,.task,#priority,#note,.composer')).map(el=>{
+          const r=el.getBoundingClientRect()
+          return [r.left+r.width/2,r.top+r.height/2]
+        })
+        """)
+        let points = try XCTUnwrap(result as? [[Double]])
+        XCTAssertGreaterThan(points.count,15)
+        for p in points { XCTAssertFalse(draggable(p[0],p[1]),"Intercepted control at \(p)") }
+    }
+
     func testCompactDayPickerAndMenus() async throws {
         let diary = try fixture()
         let board = TaskBoard(diary:diary,html:try XCTUnwrap(TaskBoard.html))

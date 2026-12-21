@@ -24,7 +24,8 @@ import SwiftUI
     func receiveCalendar(_ rows: [[String:String]]) {
         var labels = [String:[String]]()
         for row in rows where row["allDay"] == "true" {
-            guard let date = row["date"],let title = row["label"] else { continue }
+            guard let date = row["date"],let raw = row["label"] else { continue }
+            let title = Booking.dayLabel(raw)
             if !(labels[date] ?? []).contains(where:{ $0.localizedCaseInsensitiveCompare(title) == .orderedSame }) {
                 labels[date,default:[]].append(title)
             }

@@ -8,6 +8,30 @@ struct Booking {
     var allDay = false
     var eventID: String?
 
+    // EventKit's all-day flag determines placement. A title alias only
+    // merges different spellings within that day's labels.
+    static func dayLabel(_ raw: String) -> String {
+        let name = raw.split(whereSeparator: { $0.isWhitespace }).joined(separator:" ")
+        switch name.lowercased() {
+        case "christmas day", "christmas", "圣诞节", "聖誕節": return "圣诞节"
+        case "christmas eve", "平安夜": return "平安夜"
+        default: return name
+        }
+    }
+
+    func rows(from startOfToday: Date) -> [[String:String]] {
+        guard allDay else { return [row()] }
+        let template = row()
+        return (0..<7).compactMap { offset in
+            let c = Week.calendar
+            guard let day = c.date(byAdding:.day,value:offset,to:startOfToday),
+                  day >= c.startOfDay(for:start), day < end || day == c.startOfDay(for:start) else { return nil }
+            var item = template
+            item["date"] = Week(day).iso((c.component(.weekday,from:day)+5)%7)
+            return item
+        }
+    }
+
     static func label(_ raw: String) -> String {
         let title = raw.split(whereSeparator: { $0.isNewline }).joined(separator:" ").trimmingCharacters(in:.whitespaces)
         if title.isEmpty { return "未命名日程" }
@@ -52,7 +76,7 @@ private actor CalendarReader {
         let end = c.date(byAdding:.day,value:7,to:start)!
         let p = store.predicateForEvents(withStart:start,end:end,calendars:nil)
         return store.events(matching:p).compactMap { event -> Booking? in
-            guard event.status != .canceled, event.startDate >= start, event.startDate < end,
+            guard event.status != .canceled, event.isAllDay || event.startDate >= start, event.startDate < end,
                   event.attendees?.contains(where:{ $0.isCurrentUser && $0.participantStatus == .declined }) != true else { return nil }
             let title = event.title ?? ""
             let repeatKey = event.hasRecurrenceRules || event.isDetached
@@ -157,7 +181,8 @@ private actor CalendarReader {
             let events = await readEvents()
             guard !Task.isCancelled else { return }
             last = Date()
-            diary?.receiveCalendar(events.map { $0.row() })
+            let today = Week.calendar.startOfDay(for:Date())
+            diary?.receiveCalendar(events.flatMap { $0.rows(from:today) })
         }
     }
 }

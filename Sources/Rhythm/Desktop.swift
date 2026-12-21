@@ -7,6 +7,32 @@ final class CardWindow: NSWindow {
     override var canBecomeMain: Bool { true }
 }
 
+// The card reports the current bounds of its controls in CSS points. Only
+// positive space outside those bounds participates in the native window drag.
+final class CardDragSurface: NSView {
+    private var controls: [NSRect] = []
+    private var viewport = NSSize.zero
+    override var isFlipped: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { window?.performDrag(with:event) }
+
+    func update(_ rects: [[Double]], width: Double, height: Double) {
+        viewport = NSSize(width:width,height:height)
+        controls = rects.compactMap { r in
+            guard r.count == 4 else { return nil }
+            return NSRect(x:r[0],y:r[1],width:r[2],height:r[3])
+        }
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard let parent = superview, !controls.isEmpty,
+              abs(bounds.width-viewport.width)<1, abs(bounds.height-viewport.height)<1 else { return nil }
+        let p = convert(point,from:parent)
+        guard bounds.contains(p), !controls.contains(where:{ $0.contains(p) }) else { return nil }
+        return self
+    }
+}
+
 @MainActor final class Desktop: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private weak var diary: Diary?
@@ -158,6 +184,7 @@ struct TaskBoard: NSViewRepresentable {
     let html: String
     @MainActor final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         weak var diary: Diary?
+        weak var dragSurface: CardDragSurface?
         let revision: UUID
         init(_ diary: Diary) {
             self.diary = diary
@@ -176,6 +203,11 @@ struct TaskBoard: NSViewRepresentable {
                   let body = message.body as? [String:Any] else { return }
             if let action = body["action"] as? String {
                 switch action {
+                case "layout":
+                    if let rects = body["controls"] as? [[Double]],
+                       let width = body["width"] as? Double, let height = body["height"] as? Double {
+                        dragSurface?.update(rects,width:width,height:height)
+                    }
                 case "day":
                     guard let date = body["date"] as? String else { return }
                     let format = DateFormatter()
@@ -253,6 +285,10 @@ struct TaskBoard: NSViewRepresentable {
         """
         config.userContentController.addUserScript(WKUserScript(source:script,injectionTime:.atDocumentStart,forMainFrameOnly:true))
         let view = WKWebView(frame:.zero,configuration:config)
+        let surface = CardDragSurface(frame:view.bounds)
+        surface.autoresizingMask = [.width,.height]
+        view.addSubview(surface,positioned:.above,relativeTo:nil)
+        bridge.dragSurface = surface
         view.navigationDelegate = bridge
         view.loadHTMLString(html,baseURL:nil)
         return view

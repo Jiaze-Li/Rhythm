@@ -787,6 +787,34 @@ $('pick').onclick=()=>{
 jump(day);commit()
 if(native){
  let previous=0
+ // Report only layout changes. Leave controls, complete task rows, scrollbars
+ // and modal content to WebKit, including their hit areas outside the text.
+ let lastLayout='',frame=0
+ function reportControls(){
+  frame=0
+  const controls=[]
+  if(!popup.hidden||picker.open||paper.open)controls.push([0,0,innerWidth,innerHeight])
+  else{
+   for(const el of document.querySelectorAll('header button,#days,.status button,#priority,.composer,.memo,#legacy,#warning,#suggestions,.list')){
+    const r=el.getBoundingClientRect()
+    if(!r.height||r.bottom<=0||r.top>=innerHeight)continue
+    const list=el.classList.contains('list')
+    controls.push(list?[0,r.top,innerWidth,r.height]:[r.left-1,r.top,r.width+2,r.height])
+   }
+   if(document.documentElement.scrollHeight>innerHeight)controls.push([innerWidth-12,0,12,innerHeight])
+  }
+  const layout={action:'layout',width:innerWidth,height:innerHeight,controls}
+  const text=JSON.stringify(layout)
+  if(text!==lastLayout){lastLayout=text;post(layout)}
+ }
+ function queueLayout(){if(!frame)frame=requestAnimationFrame(reportControls)}
+ window.addEventListener('resize',queueLayout)
+ window.addEventListener('scroll',queueLayout,{passive:true})
+ const layoutObserver=new ResizeObserver(queueLayout)
+ for(const el of document.querySelectorAll('header,.list,.status,.memo,#priority,#allDay,.panel'))layoutObserver.observe(el)
+ const modalObserver=new MutationObserver(reportControls)
+ for(const el of [popup,picker,paper])modalObserver.observe(el,{attributes:true,attributeFilter:['hidden','open']})
+ reportControls()
  const observer=new ResizeObserver(([entry])=>{
   const height=Math.ceil(entry.contentRect.height)
   if(height>0&&height!==previous){previous=height;post({height})}
