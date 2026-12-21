@@ -5,7 +5,7 @@ extension Store {
     // Keep a receipt outside the vault. A deleted or renamed checkbox must stay
     // deleted or renamed when EventKit reports the same occurrence again.
     func importBookings(_ rows: [[String:String]], now: Date = Date(),
-                        pick: ([PlanItem]) async -> UUID? = FocusPicker.pick) async throws {
+                        pick: (([PlanItem]) async -> UUID?)? = nil) async throws {
         var ranking = [(Week,Int,[String:String])]()
         let file = backups.deletingLastPathComponent().appendingPathComponent("CalendarImports.json")
         let fm = FileManager.default
@@ -62,14 +62,17 @@ extension Store {
         }
         // Persist every event before consulting the model. A missing model or
         // concurrent manual edit can only prevent a star, never the import.
+        let book = (try? readBook()) ?? PreferenceBook()
+        let choose = pick ?? { await FocusPicker.pick($0,book:book) }
         for (week,index,labels) in ranking {
             guard let base = try? load(week) else { continue }
             var entry = base.note.entries[index]
             guard entry.focus.isEmpty, !entry.tasks.contains(where:{ $0.starred == true }),
-                  let id = await pick(entry.tasks),
+                  let id = await choose(entry.tasks),
                   let i = entry.tasks.firstIndex(where:{ $0.id == id && !$0.done }) else { continue }
             entry.tasks[i].starred = true
-            entry.focus = labels[entry.tasks[i].name] ?? entry.tasks[i].name
+            let title = labels[entry.tasks[i].name] ?? PreferenceBook.title(entry.tasks[i].name)
+            entry.focus = book.aliases[title] ?? title
             _ = try? save(base,day:index,entry:entry)
         }
     }

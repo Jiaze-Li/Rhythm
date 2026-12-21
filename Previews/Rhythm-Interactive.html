@@ -414,8 +414,12 @@ function stageFor(done,total){
   find('.fill').style.width=(100*count/(tasks.length||1))+'%'
   return all
  }
+ function titleOnly(t){
+  return t.name.replace(/^\d{1,2}:\d{2}(?:\s*[–—-]\s*(?:次日|\+\d+天 )?\d{1,2}:\d{2})?\s+/,'').trim()||t.name
+ }
  function shortName(t){
-  return t.name.replace(/^\d{1,2}:\d{2}\s*[–—-]\s*\d{1,2}:\d{2}\s+/,'').trim()||t.name
+  const title=titleOnly(t)
+  return native&&Object.hasOwn(native.aliases,title)?native.aliases[title]:title
  }
  function setPriority(text){
   data().focus=text
@@ -445,7 +449,10 @@ function stageFor(done,total){
   star.title=t.starred?'取消今日重点':'设为今日重点'
   star.setAttribute('aria-pressed',!!t.starred)
   star.textContent=t.starred?'★':'☆'
-  star.onclick=()=>{selectStar(t.starred?null:t);draw()}
+  star.onclick=()=>{
+   if(native)post({action:'manualStar',id:t.starred?'':t.id})
+   selectStar(t.starred?null:t);draw()
+  }
   row.querySelector('.meta').append(star)
   function sync(){
    row.classList.toggle('done',!!t.done)
@@ -660,8 +667,15 @@ function identify(t){
 }
 $('priority').oninput=()=>{
  data().focus=$('priority').value
- if(native)post({action:'focus',text:data().focus})
+ if(native)post({action:'focus',text:data().focus,manual:true})
  calendar();commit()
+}
+$('priority').onchange=()=>{
+ const t=tasks.find(x=>x.starred)
+ if(!native||!t)return
+ const title=titleOnly(t),abbr=data().focus.trim()
+ if(abbr&&abbr.length<title.length)native.aliases[title]=abbr
+ else delete native.aliases[title]
 }
 function suggestions(){
  if(native)$('suggestions').textContent=native.calendar.message

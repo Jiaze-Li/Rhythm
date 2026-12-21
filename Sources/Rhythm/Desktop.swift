@@ -197,17 +197,22 @@ struct TaskBoard: NSViewRepresentable {
                 case "obsidian": Task { await diary.openObsidian() }
                 case "typing": diary.typing = body["active"] as? Bool ?? false
                 case "calendar": diary.calendarPlan.toggle()
+                case "manualStar":
+                    diary.manualStar = (body["id"] as? String).flatMap(UUID.init(uuidString:))
                 case "chooseFocus":
                     guard let web = message.webView else { return }
                     let tasks = diary.entry.tasks
                     Task { [weak web, weak diary, revision] in
-                        let selected = await FocusPicker.pick(tasks)
+                        let selected = await FocusPicker.pick(tasks,book:diary?.book ?? PreferenceBook())
                         guard diary?.revision == revision else { return }
                         web?.callAsyncJavaScript("window.receiveFocus(id)",
                             arguments:["id":selected?.uuidString ?? ""],in:nil,in:.page,completionHandler:nil)
                     }
                 case "focus":
-                    if let text = body["text"] as? String { diary.entry.focus = text }
+                    if let text = body["text"] as? String {
+                        diary.manualFocus = body["manual"] as? Bool == true ? text : nil
+                        diary.entry.focus = text
+                    }
                 default: break
                 }
             } else if let height = body["height"] as? NSNumber {
@@ -234,6 +239,7 @@ struct TaskBoard: NSViewRepresentable {
         let info: [String:Any] = [
             "date":date, "types":diary.weekTypes, "note":diary.entry.actual,
             "canPick":FocusPicker.available,
+            "aliases":diary.book.aliases,
             "calendar":diary.calendarInfo,"focuses":diary.snapshot?.note.entries.map(\.focus) ?? [],
             "focus":diary.entry.focus, "status":diary.entry.status,
             "supported":diary.snapshot?.note.plans[diary.index].supported == true,

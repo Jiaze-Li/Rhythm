@@ -4,6 +4,10 @@ import SwiftUI
 
 @MainActor final class Diary: ObservableObject {
     private let store: Store
+    var manualStar: UUID?
+    var manualFocus: String?
+    var book: PreferenceBook { (try? store.readBook()) ?? PreferenceBook() }
+    var bookURL: URL { store.bookURL }
     let calendarPlan = CalendarPlan()
     var calendarRows = [[String:String]]()
     var typing = false
@@ -84,6 +88,8 @@ import SwiftUI
     }
     func read(_ target: Date) {
         delay?.cancel()
+        manualStar = nil
+        manualFocus = nil
         typing = false
         revision = UUID()
         otherTypes = [:]
@@ -156,6 +162,8 @@ import SwiftUI
                 return
             }
             revision = UUID()
+            manualStar = nil
+            manualFocus = nil
             otherTypes = [:]
             snapshot = latest
             entry = latest.note.entries[index]
@@ -213,11 +221,21 @@ import SwiftUI
             // Only one write at a time. Edits during I/O stay in the editor.
             while dirty, let base = snapshot {
                 let day = index, value = entry, destination = store, types = weekTypes
+                let changeStar = manualStar != nil && value.tasks.first(where:{ $0.starred == true })?.id == manualStar
+                let changeFocus = manualFocus == value.focus
+                manualStar = nil
+                manualFocus = nil
                 do {
                     snapshot = try await Task.detached(priority: .userInitiated) {
                         try destination.save(base, day: day, entry: value, types: types)
                     }.value
                     error = ""
+                    if changeStar || changeFocus {
+                        do {
+                            try destination.record(date:base.week.iso(day),old:base.note.entries[day],
+                                                   new:value,manualStar:changeStar,manualFocus:changeFocus)
+                        } catch { openNotice = "周记已保存，偏好记录未更新，请检查 Preferences.json。" }
+                    }
                 } catch {
                     self.error = error.localizedDescription
                     delay?.cancel()

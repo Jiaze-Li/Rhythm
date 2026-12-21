@@ -33,6 +33,37 @@ import EventKit
         XCTAssertFalse(FileManager.default.fileExists(atPath: home.appendingPathComponent("Library/Application Support/Rhythm/Backups").path))
     }
 
+    func testPreferenceBookOnlyLearnsSavedCorrections() async throws {
+        let (home,diary) = try fixture()
+        let a = PlanItem(name:"08:30–24:00 实验",type:"Core",starred:true)
+        let b = PlanItem(name:"14:00–15:00 项目组会",type:"Core")
+        diary.entry.tasks = [a,b]
+        diary.entry.focus = "实验"
+        let initial = await diary.flush()
+        XCTAssertTrue(initial)
+        XCTAssertFalse(FileManager.default.fileExists(atPath:diary.bookURL.path))
+        diary.manualStar = b.id
+        diary.entry.tasks[0].starred = nil
+        diary.entry.tasks[1].starred = true
+        diary.manualFocus = "组会"
+        diary.entry.focus = "组会"
+        let ok = await diary.flush()
+        XCTAssertTrue(ok)
+        let book = Diary(home:home).book
+        XCTAssertEqual(book.aliases,["项目组会":"组会"])
+        XCTAssertEqual(book.relevant([a,b]),[["insteadOf":"实验","preferred":"项目组会"]])
+        XCTAssertTrue(book.relevant([a]).isEmpty)
+        let store = Store(root:home.appendingPathComponent("Downloads/PhD/01 Daily"),
+                          backups:home.appendingPathComponent("Library/Application Support/Rhythm/Backups"))
+        let next = Week.calendar.date(byAdding:.day,value:1,to:diary.date)!
+        let key = Week(next).iso((diary.index+1)%7)
+        try await store.importBookings([["name":"12:00–13:00 项目组会","date":key,"label":"项目组会"]])
+        diary.read(next)
+        XCTAssertEqual(diary.entry.focus,"组会")
+        XCTAssertEqual(diary.entry.tasks.first?.name,"12:00–13:00 项目组会")
+        XCTAssertEqual(diary.book.choices.count,1)
+    }
+
     func testCalendarPermissionLossPreservesIntent() throws {
         let (_, diary) = try fixture()
         let suite = UUID().uuidString
